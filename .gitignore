@@ -1,0 +1,15 @@
+node_modules/
+.scratch/
+test-results/
+playwright-report/
+dist/
+releases/
+docs/
+.env
+.env.*
+!.env.example
+*.sfxproj
+*.wav
+*.mp3
+*.ogg
+*.flac

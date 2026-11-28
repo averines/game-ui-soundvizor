@@ -1,0 +1,20 @@
+@layer layout {
+  .sound-stage { position: relative; display: flex; flex: 1; min-block-size: 0; min-inline-size: 0; }
+  .panel-restore-tools { position: absolute; inset: 0; z-index: 23; pointer-events: none; }
+  .workbench.is-game-hidden { grid-template-columns: minmax(380px, 1fr) 300px; }
+  .workbench.is-events-hidden { grid-template-columns: 350px minmax(380px, 1fr); }
+  .workbench.is-game-hidden.is-events-hidden { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1500px) {
+    .workbench.is-game-hidden { grid-template-columns: minmax(450px, 1fr) 320px; }
+    .workbench.is-events-hidden { grid-template-columns: 400px minmax(450px, 1fr); }
+    .workbench.is-game-hidden.is-events-hidden { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+@layer components {
+  .panel-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 28px; min-height: 28px; padding: 5px; color: var(--muted); border-radius:var(--radius-sm); }
+  .panel-toggle:hover { color: var(--text); background: var(--panel-3); }
+  .panel-restore { position: absolute; inset-block-start: 0; padding-inline: 9px; border-block-end: 1px solid var(--line); border-radius: 0; background: var(--surface); font-size:var(--fs-xs); white-space: nowrap; pointer-events: auto; }
+  .panel-restore--game { inset-inline-start: 0; border-inline-end: 1px solid var(--line); border-end-end-radius: 6px; }
+  .panel-restore--events { inset-inline-end: 0; border-inline-start: 1px solid var(--line); border-end-start-radius: 6px; }
+  .panel-restore:focus-visible { outline-offset: -3px; }
+}

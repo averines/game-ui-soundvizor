@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "SoundVizor",
+  "short_name": "SoundVizor",
+  "description": "Assign your sounds to game UI events, hear them in action, and export the mapping.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0c0e",
+  "theme_color": "#131316",
+  "icons": [
+    { "src": "media/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "media/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

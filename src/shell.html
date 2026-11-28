@@ -1,0 +1,131 @@
+<!doctype html>
+<!--
+  SoundVizor: preview sounds for game UI events
+  Copyright (C) 2026 Averines
+  SPDX-License-Identifier: AGPL-3.0-only
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoundVizor — Game UI Sound Preview</title>
+<meta name="description" content="Assign your sounds to game UI events, hear them in action, and export the mapping.">
+<meta name="theme-color" content="#131316">
+<link rel="canonical" href="https://averines.github.io/game-ui-soundvizor/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SoundVizor">
+<meta property="og:title" content="SoundVizor — Game UI Sound Preview">
+<meta property="og:url" content="https://averines.github.io/game-ui-soundvizor/">
+<meta property="og:image" content="https://averines.github.io/game-ui-soundvizor/media/previews/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SoundVizor logo and three sound cards connected to game UI events">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:description" content="Assign your sounds to game UI events, hear them in action, and export the mapping.">
+<link rel="icon" type="image/png" href="/* APP_FAVICON_PNG */">
+  <style>/* APP_STYLES */</style>
+</head>
+<body data-save-state="loading">
+  <header class="app-header">
+    <div class="app-header__navigation">
+    <a class="brand" href="#" aria-label="SoundVizor — playground"><img class="brand__icon" src="/* APP_ICON */" width="24" height="24" alt="" draggable="false">SoundVizor</a>
+    <nav class="view-switch" aria-label="Application sections"><button type="button" class="view-switch__button is-active" data-view="stand" aria-current="page">Playground</button><button type="button" class="view-switch__button" data-view="game">Game</button><button type="button" class="view-switch__button" data-view="export">Export</button></nav>
+    <button type="button" class="icon-button app-header__help" id="mode-help-button" aria-label="Help for Playground" aria-haspopup="dialog" aria-controls="mode-help" title="Help for Playground" data-icon="question">?</button>
+    </div>
+    <div class="app-header__controls">
+<div class="sound-tools" data-view-controls="stand" role="group" aria-label="Playground controls">
+<button type="button" class="button button--primary sound-add" id="add-files"><span data-icon="plus"></span>Add sounds</button>
+<div class="project-tools" role="group" aria-label="Project"><span class="project-tools__label">Project:</span><button type="button" class="button button--outline" id="open-project" disabled><span data-icon="folder-open"></span>Open</button><button type="button" class="button button--outline" id="save-project" aria-keyshortcuts="Control+S" title="Save project (Ctrl+S)" disabled><span data-icon="save"></span>Save</button></div>
+<span class="sound-tools__separator" aria-hidden="true"></span>
+<search class="sound-tools__group" aria-label="Search and filter sounds">
+<input type="search" id="sound-search" placeholder="Filter by name..." aria-label="Filter sounds by filename" autocomplete="off">
+<fieldset class="sound-filter" id="sound-filter">
+  <legend class="sound-filter__legend">Sound filter</legend>
+  <input type="radio" class="sound-filter__input" id="sound-filter-all" name="sound-filter" value="all" checked><label class="sound-filter__option" for="sound-filter-all">All</label>
+  <input type="radio" class="sound-filter__input" id="sound-filter-favorites" name="sound-filter" value="favorites"><label class="sound-filter__option" for="sound-filter-favorites">Favorites</label>
+  <input type="radio" class="sound-filter__input" id="sound-filter-unused" name="sound-filter" value="unused"><label class="sound-filter__option" for="sound-filter-unused">Unused</label>
+</fieldset>
+</search>
+<span class="sound-tools__separator" aria-hidden="true"></span>
+<div class="sound-tools__group" role="group" aria-label="Sound actions">
+<button type="button" class="button button--outline" id="unlink-selected" disabled>Disconnect</button>
+<button type="button" class="button button--outline" id="delete-selected" disabled>Delete</button>
+<button type="button" class="button button--outline" id="clear-sounds" disabled>Clear all</button>
+</div>
+<span class="sound-tools__separator" aria-hidden="true"></span>
+<div class="sound-tools__group" role="group" aria-label="Wires and playback">
+<button type="button" class="icon-button" id="wire-toggle" data-icon="cable" aria-label="Wires" aria-pressed="true" title="Show or hide wires" disabled></button>
+<button type="button" class="icon-button" id="snap-toggle" data-icon="grid" aria-label="Snap cards to grid" aria-pressed="true" title="Snap cards to grid" disabled></button>
+<button type="button" class="icon-button" id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><g class="mute-waves"><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></g><path class="mute-cross" d="m16 9 5 6m0-6-5 6"/></svg></button>
+<button type="button" class="icon-button" id="stop-all" aria-label="Stop all sounds" title="Stop all sounds" data-icon="stop"></button>
+</div>
+<span class="sound-tools__separator" aria-hidden="true"></span>
+<div class="sound-history-tools" role="group" aria-label="Edit history"><button type="button" class="icon-button" id="undo" aria-label="Undo action" title="Undo — Ctrl+Z" disabled data-icon="undo"></button><button type="button" class="icon-button" id="redo" aria-label="Redo action" title="Redo — Ctrl+Shift+Z" disabled data-icon="redo"></button></div>
+</div>
+<div class="export-toolbar" data-view-controls="export" role="group" aria-label="Export" hidden><button type="button" class="button button--outline" id="export-csv">Download CSV</button><button type="button" class="button button--outline" id="export-folder">Save to folder</button><button type="button" class="button button--outline" id="export-zip">Download audio ZIP</button><button type="button" class="button button--primary" id="export-bundle">Download bundle ZIP</button></div>
+    </div>
+  </header>
+  <main>
+    <section id="stand-view" aria-label="Sound playground">
+      <div id="audition-panel" class="audition-panel" role="region" aria-label="Audition sounds for an event" hidden>
+        <div class="audition-actions"><button type="button" class="button button--outline" id="audition-prev" title="Previous candidate — ←" aria-keyshortcuts="ArrowLeft" aria-label="Previous candidate" data-icon="left"></button><button type="button" class="button button--outline" id="audition-next" title="Next candidate — →" aria-keyshortcuts="ArrowRight" aria-label="Next candidate" data-icon="right"></button><button type="button" class="button button--primary" id="audition-apply">Apply sound</button><button type="button" class="button button--outline" id="audition-cancel">Cancel</button></div>
+        <div class="audition-details"><span id="audition-source" role="status"></span><small id="audition-current"></small></div>
+        <strong id="audition-name"></strong>
+      </div>
+      <div class="workbench">
+        <div class="stand-column"><section class="panel panel--game" aria-labelledby="game-heading"><div class="panel-heading"><h2 id="game-heading">UI playground</h2></div><div class="game-host-scroll" id="game-host"></div></section></div>
+        <section class="panel panel--sounds" aria-label="Sound field"><div class="sound-stage">
+          <div class="sound-selection-tools" role="group" aria-label="Align cards"><button type="button" class="icon-button" data-align="left" aria-label="Align left edges" title="Align left edges" disabled data-icon="align-left"></button><button type="button" class="icon-button" data-align="right" aria-label="Align right edges" title="Align right edges" disabled data-icon="align-right"></button><button type="button" class="icon-button" data-align="top" aria-label="Align top edges" title="Align top edges" disabled data-icon="align-top"></button><button type="button" class="icon-button" data-align="bottom" aria-label="Align bottom edges" title="Align bottom edges" disabled data-icon="align-bottom"></button></div>
+          <div class="sound-viewport" id="sound-viewport" tabindex="-1"><div class="sound-canvas" id="sound-canvas"><div class="empty-field" id="empty-field"><p>Drop audio files here</p><div class="empty-field__actions"><button type="button" class="button button--outline" id="empty-add" disabled><span data-icon="plus"></span>Add sounds</button><button type="button" class="button button--outline" id="try-sample" disabled>Try a sample</button></div><small>WAV · MP3 · OGG</small></div></div></div></div></section>
+        <aside class="panel panel--events" aria-labelledby="events-heading"><div class="panel-heading"><h2 id="events-heading">Events</h2></div><div class="slot-list" id="slot-list"></div></aside>
+      </div>
+    </section>
+    <section id="game-view" hidden aria-label="Game"><div id="play-host"></div></section>
+    <section id="export-view" hidden aria-label="Export"><p id="export-summary"></p><div class="export-table-wrap" role="region" aria-label="Sound export table" tabindex="0"><table class="export-table"><thead><tr><th scope="col">Event</th><th scope="col">Event key</th><th scope="col">Source file</th><th scope="col">Custom name</th><th scope="col">Output file</th><th scope="col">Status</th></tr></thead><tbody id="export-rows"></tbody></table></div></section>
+  </main>
+  <svg class="wires" id="wires" aria-hidden="true"></svg>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <dialog class="mode-help" id="mode-help" aria-labelledby="mode-help-heading" closedby="any">
+    <div class="mode-help__header"><h2 id="mode-help-heading">Playground help</h2><form method="dialog"><button type="submit" class="icon-button" aria-label="Close help" title="Close — Esc" data-icon="close" autofocus></button></form></div>
+    <div class="mode-help__body">
+      <section data-help-view="stand">
+        <p>Build and audition sound assignments for common game UI events.</p>
+        <ol>
+          <li>Use <strong>Add sounds</strong>, drop audio files into the field, or choose <strong>Try a sample</strong> for a ready-to-play demo.</li>
+          <li>Drag a card’s output circle to an event circle, label, or row. One sound can serve several events.</li>
+          <li>Try the controls in <strong>UI playground</strong>. The event and its sound card flash when triggered. Use an event’s music button to audition alternatives before applying one.</li>
+          <li>Arrange cards, mark favorites, and filter by name or status. Pan the field by dragging with the right mouse button or holding <kbd>Space</kbd> while dragging with the left button. Use <strong>Project → Save</strong> to keep an editable copy, or switch to <strong>Export</strong> for game-ready files.</li>
+        </ol>
+        <p class="mode-help__tips"><strong>Unused</strong> means no event assignments, including offscreen events.<br>Wires continue past panel edges when the connected event is outside view.<br><kbd>Ctrl+Z</kbd> undoes a change;<br><kbd>Ctrl+Shift+Z</kbd> redoes it.</p>
+      </section>
+      <section data-help-view="game" hidden>
+        <p>Test your shared sound assignments in a game-style menu and settings flow.</p>
+        <ol>
+          <li>Select <strong>Play</strong>, then explore the main menu, <strong>New game</strong>, and <strong>Settings</strong>.</li>
+          <li>Use buttons, tabs, checkboxes, sliders, and scrolling lists to hear the sounds assigned in Playground.</li>
+          <li>In the scene, <strong>Read marker</strong> plays Info and <strong>Open gate</strong> plays Warning.</li>
+          <li>Press <kbd>Esc</kbd> to pause the scene, return from settings, or dismiss a dialog. Adjust <strong>UI volume</strong> to change actual playback volume.</li>
+          <li>Return to <strong>Playground</strong> to change assignments, then come back to test them.</li>
+        </ol>
+        <p class="mode-help__tips">Game is a UI demo. Its progress and settings last for the current session; other game settings demonstrate controls.</p>
+      </section>
+      <section data-help-view="export" hidden>
+        <p>Download event assignments and copies of assigned audio for your game.</p>
+        <ol>
+          <li>Optionally edit each event’s output filename, without its extension. Resolve errors and duplicate names shown in the table.</li>
+          <li>Choose <strong>Download CSV</strong> for the assignment table, <strong>Download audio ZIP</strong> for renamed audio, or <strong>Download bundle ZIP</strong> for audio, CSV, and a manifest together.</li>
+          <li>Use <strong>Save to folder</strong> to export directly to a folder when supported by your browser.</li>
+        </ol>
+        <p class="mode-help__tips">Only assigned audio is exported, and original files stay intact. To save an editable workspace with all imported sounds, use <strong>Project → Save</strong> in Playground.</p>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-heading"><h2 id="delete-heading">Delete sound?</h2><p id="delete-description"></p><form method="dialog"><button class="button button--outline" value="cancel" autofocus>Cancel</button><button class="button button--danger" value="delete">Delete</button></form></dialog>
+  <dialog id="project-replace-dialog" aria-labelledby="project-replace-heading"><h2 id="project-replace-heading">Open another project?</h2><p>Your current workspace will be replaced. Save it to a file if you want to return to it later.</p><form method="dialog"><button class="button button--outline" value="cancel" autofocus>Cancel</button><button class="button button--outline" value="save">Save current and open</button><button class="button button--primary" value="open">Open project</button></form></dialog>
+  <input type="file" id="project-input" accept=".sfxproj" hidden>
+  <input type="file" id="file-input" accept="audio/*,.wav,.mp3,.ogg" multiple hidden>
+  <input type="file" id="relink-input" accept="audio/*,.wav,.mp3,.ogg" hidden>
+  <noscript>Enable JavaScript in your browser to use SoundVizor.</noscript>
+  <script>/* APP_SCRIPTS */</script>
+</body>
+</html>
