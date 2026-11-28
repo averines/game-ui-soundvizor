@@ -28,7 +28,7 @@
 <body data-save-state="loading">
   <header class="app-header">
     <div class="app-header__navigation">
-    <a class="brand" href="#" aria-label="SoundVizor — playground"><img class="brand__icon" src="/* APP_ICON */" width="24" height="24" alt="" draggable="false">SoundVizor</a>
+    <h1 class="app-header__title"><a class="brand" href="#" aria-label="SoundVizor — playground"><img class="brand__icon" src="/* APP_ICON */" width="24" height="24" alt="" draggable="false">SoundVizor</a></h1>
     <nav class="view-switch" aria-label="Application sections"><button type="button" class="view-switch__button is-active" data-view="stand" aria-current="page">Playground</button><button type="button" class="view-switch__button" data-view="game">Game</button><button type="button" class="view-switch__button" data-view="export">Export</button></nav>
     <button type="button" class="icon-button app-header__help" id="mode-help-button" aria-label="Help for Playground" aria-haspopup="dialog" aria-controls="mode-help" title="Help for Playground" data-icon="question">?</button>
     </div>
@@ -62,7 +62,7 @@
 <span class="sound-tools__separator" aria-hidden="true"></span>
 <div class="sound-history-tools" role="group" aria-label="Edit history"><button type="button" class="icon-button" id="undo" aria-label="Undo action" title="Undo — Ctrl+Z" disabled data-icon="undo"></button><button type="button" class="icon-button" id="redo" aria-label="Redo action" title="Redo — Ctrl+Shift+Z" disabled data-icon="redo"></button></div>
 </div>
-<div class="export-toolbar" data-view-controls="export" role="group" aria-label="Export" hidden><button type="button" class="button button--outline" id="export-csv">Download CSV</button><button type="button" class="button button--outline" id="export-folder">Save to folder</button><button type="button" class="button button--outline" id="export-zip">Download audio ZIP</button><button type="button" class="button button--primary" id="export-bundle">Download bundle ZIP</button></div>
+<div class="export-toolbar" data-view-controls="export" role="group" aria-label="Export" inert><button type="button" class="button button--outline" id="export-csv">Download CSV</button><button type="button" class="button button--outline" id="export-folder">Save to folder</button><button type="button" class="button button--outline" id="export-zip">Download audio ZIP</button><button type="button" class="button button--primary" id="export-bundle">Download bundle ZIP</button></div>
     </div>
   </header>
   <main>

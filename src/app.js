@@ -1541,7 +1541,7 @@
   }
   function updateModeControls() {
     for (const controls of document.querySelectorAll('[data-view-controls]')) {
-      controls.hidden = controls.dataset.viewControls !== activeView;
+      controls.inert = controls.dataset.viewControls !== activeView;
     }
     $('#mode-help-button').setAttribute('aria-label', `Help for ${viewNames[activeView]}`);
     $('#mode-help-button').title = `Help for ${viewNames[activeView]}`;

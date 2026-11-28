@@ -128,16 +128,22 @@ body.is-panning-field,body.is-panning-field *,body.is-panning-field .sound-viewp
 
 /* One persistent header; each view fills the remaining window height. */
 body{display:flex;flex-direction:column;block-size:100dvh}
-.app-header{flex:none;height:auto;min-block-size:var(--panel-heading-height);padding:var(--sp-2) var(--sp-5);border-block-end:1px solid var(--border);column-gap:75px;flex-wrap:nowrap;background:var(--panel)}
+.app-header{--header-control-height:25px;flex:none;height:auto;min-block-size:var(--panel-heading-height);padding:var(--sp-2) var(--sp-5);border-block-end:1px solid var(--border);column-gap:75px;flex-wrap:nowrap;background:var(--panel)}
+.app-header__title{display:flex}
 .app-header .brand{display:inline-flex;align-items:center;gap:var(--sp-4);font-size:var(--fs-sm);white-space:nowrap}
 .brand__icon{display:block;flex:none}
 .app-header__navigation{display:flex;flex:none;align-items:center;gap:16px}
-.app-header__controls{display:flex;flex:1;min-inline-size:0;padding:var(--sp-2)}
+.app-header__controls{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;flex:1;min-inline-size:0;padding:var(--sp-2)}
+/* Both toolbars contribute to the row height even when their view is inactive. */
+.app-header__controls>[data-view-controls]{grid-area:1 / 1}
+.app-header__controls>[inert]{visibility:hidden}
+.app-header :is(.button,.view-switch__button,.sound-filter__option){min-block-size:var(--header-control-height)}
 @media(max-width:1650px){
-  .app-header:has(.sound-tools:not([hidden])){column-gap:var(--sp-6)}
+  .app-header{column-gap:var(--sp-6)}
   .sound-tools__separator{margin-inline:var(--sp-3)}
 }
-.view-switch__button{padding:5px 8px}
+.view-switch{padding:0 calc(var(--sp-1) + 1px);border:0;box-shadow:inset 0 0 0 1px var(--border)}
+.view-switch__button{padding:0 var(--sp-4)}
 .stand-column{display:flex;flex-direction:column;gap:0;min-inline-size:0;min-block-size:0;border-inline-end:1px solid var(--border)}
 .stand-column>.panel{flex:1;min-block-size:0}
 #stand-view{display:flex;flex:1;flex-direction:column;min-block-size:0}
@@ -159,9 +165,9 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 
 #sound-search{border:1px solid var(--border);border-radius:var(--radius);background:var(--panel-2);color:var(--text);padding:3px var(--sp-4);font:var(--fs-sm)/1.4 var(--font);min-inline-size:0}
 #sound-search{inline-size:220px}
-.sound-filter{position:relative;display:flex;gap:var(--sp-1);min-inline-size:0;margin:0;padding:var(--sp-1);border:0;border-radius:var(--radius);background:var(--bg)}
+.sound-filter{position:relative;display:flex;gap:var(--sp-1);min-inline-size:0;margin:0;padding:0 var(--sp-1);border:0;border-radius:var(--radius);background:var(--bg)}
 .sound-filter__legend,.sound-filter__input{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.sound-filter__option{padding:var(--sp-2) var(--sp-4);border:1px solid transparent;border-radius:var(--radius-sm);color:var(--muted);font-size:var(--fs-xs);white-space:nowrap;cursor:pointer}
+.sound-filter__option{display:flex;align-items:center;padding:0 var(--sp-4);border:1px solid transparent;border-radius:var(--radius-sm);color:var(--muted);font-size:var(--fs-xs);white-space:nowrap;cursor:pointer}
 .sound-filter__option:hover{background:var(--panel-2)}
 .sound-filter__input:checked+.sound-filter__option{border-color:var(--border);background:var(--panel-3);color:var(--text);box-shadow:var(--shadow-raised)}
 .sound-filter__input:focus-visible+.sound-filter__option{outline:2px solid var(--accent);outline-offset:-2px}

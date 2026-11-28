@@ -231,18 +231,23 @@ test('restore buttons stay at the field corners through scrolling and resize whi
 
 test('one header stays above the game and switches controls when returning to export and the stand', async ({ page }) => {
   await open(page);
-  const navItems = () => page.locator('.app-header').evaluate(node => [...node.querySelectorAll('.brand, .view-switch')].map(item => {
+  const navigation = page.locator('body > .app-header');
+  const navItems = () => navigation.evaluate(node => [...node.querySelectorAll('.brand, .view-switch')].map(item => {
     const rect = item.getBoundingClientRect();
-    return { x: rect.x, width: rect.width, height: rect.height };
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   }));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('SoundVizor');
   const alignment = page.locator('.sound-selection-tools');
   const removed = ['Expedition 07', 'Beyond the familiar', 'Expedition settings', 'UI sound volume.', 'Interface settings for this expedition.', 'Visual settings are for demonstration only.'];
-  for (const viewport of [{ width: 1100, height: 650 }, { width: 1500, height: 1050 }]) {
+  for (const viewport of [{ width: 1100, height: 650 }, { width: 1500, height: 1050 }, { width: 1920, height: 1050 }]) {
     await page.setViewportSize(viewport);
     const previousNavigation = await navItems();
+    const initialHeader = await navigation.boundingBox();
+    const addSounds = await navigation.locator('#add-files').boundingBox();
+    expect((await navigation.locator('.sound-filter').boundingBox()).height).toBe(addSounds.height);
+    expect((await navigation.locator('.view-switch').boundingBox()).height).toBe(addSounds.height);
     await page.locator('[data-view="game"]').click();
     const game = page.locator('#play-host');
-    const navigation = page.locator('body > .app-header');
     await expect(navigation).toBeVisible();
     expect(await navItems()).toEqual(previousNavigation);
     await expect(page.locator('.sound-tools')).toBeHidden();
@@ -251,6 +256,7 @@ test('one header stays above the game and switches controls when returning to ex
     await expect(page.locator('.app-header')).toHaveCount(1);
     const scene = await game.locator('.play-scene').boundingBox();
     const nav = await navigation.boundingBox();
+    expect(nav).toEqual(initialHeader);
     expect(scene.y).toBeCloseTo(nav.y + nav.height, 0);
     expect(nav.x).toBe(0);
     expect(nav.width).toBe(viewport.width);
@@ -289,11 +295,13 @@ test('one header stays above the game and switches controls when returning to ex
     await expect(navigation.locator('.export-toolbar')).toBeVisible();
     await expect(navigation.locator('.sound-tools')).toBeHidden();
     await expect(alignment).toBeHidden();
+    expect(await navigation.boundingBox()).toEqual(initialHeader);
     expect(await navItems()).toEqual(previousNavigation);
     await navigation.locator('[data-view="stand"]').click();
     await expect(navigation.locator('.sound-tools')).toBeVisible();
     await expect(navigation.locator('.export-toolbar')).toBeHidden();
     await expect(alignment).toBeVisible();
+    expect(await navigation.boundingBox()).toEqual(initialHeader);
   }
 });
 
