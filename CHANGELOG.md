@@ -10,6 +10,7 @@
 - Use a slashed circle and a standard cursor for silent events. Give the Playground’s button examples clearer labels and a neutral color for the standard button.
 - Enlarge the view switch and use the accent color for its border and active segment.
 - Use the Lucide Check icon for the checked Keep silent menu item.
+- Remove the extra indent from the unchecked Keep silent menu item.
 - Put the icon before the Open dialog label and add a side-quest joke to the Playground dialog.
 - Highlight inactive view switch segments on hover.
 - Scale each sound card waveform to make quiet clicks visible, and show durations without a unit suffix.

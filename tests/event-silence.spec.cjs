@@ -84,7 +84,7 @@ async function setQuietFromContext(page, id) {
   await event(page, id).locator('span').click({ button: 'right' });
   await expect(silenceItem(page)).toHaveAttribute('role', 'menuitemcheckbox');
   await expect(silenceItem(page)).toHaveText('Keep silent');
-  await expect(silenceItem(page).locator('svg')).toBeHidden();
+  await expect(silenceItem(page).locator('svg')).toHaveCSS('display', 'none');
   await silenceItem(page).click();
   await expect(page.locator('.assignment-menu')).toBeHidden();
   await settled(page);

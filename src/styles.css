@@ -216,7 +216,7 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 .event-slot.is-silent,.game-event.is-silent{cursor:default}
 .assignment-menu__silence{display:flex;align-items:center;gap:var(--sp-3)}
 .assignment-menu__silence[aria-checked=true]{color:var(--text);background:var(--badge-bg)}
-.assignment-menu__silence[aria-checked=false]>.ui-icon{visibility:hidden}
+.assignment-menu__silence[aria-checked=false]>.ui-icon{display:none}
 .port--input.is-connected{cursor:grab}
 .is-connecting .port--input{cursor:crosshair}
 .audition-panel{display:grid;flex:none;grid-template-columns:max-content minmax(0,1fr) auto;align-items:center;gap:16px;margin:0;padding:8px 12px;border:0;border-bottom:1px solid var(--warn);border-radius:0;background:var(--warn-bg)}
