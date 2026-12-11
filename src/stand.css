@@ -22,6 +22,7 @@
 .game-stand button, .game-stand input { font: inherit; }
 .game-stand button { cursor: pointer; }
 .game-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 3px var(--sp-4); border: 1px solid var(--border); border-radius:var(--radius); background: var(--panel-2); color: var(--game-text); transition: background .12s, border-color .12s; }
+.game-button:is([data-action="modal-open"], .game-drag-item) { gap: var(--sp-3); }
 .game-button:hover { background: var(--panel-3); border-color: var(--border); }
 .game-button:active, .game-button.game-feedback { background: var(--accent-bg); border-color: var(--game-accent); }
 .game-button.game-primary { color: var(--on-accent); background: var(--game-accent); border-color: var(--game-accent); }

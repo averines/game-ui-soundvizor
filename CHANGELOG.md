@@ -16,6 +16,7 @@
 - Scale each sound card waveform to make quiet clicks visible, and show durations without a unit suffix.
 - Move the duration slightly right on sound cards.
 - Reduce the sound card’s top border to one pixel.
+- Use a 6px gap between the icon and text in the Open dialog and Item buttons.
 - Match the Export table order to Events, mark ready rows with an accent check, and use consistent empty values and row hover feedback.
 
 ## 1.0.0 - 2026-11-28
