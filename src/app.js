@@ -1546,20 +1546,25 @@
     $('#mode-help-button').setAttribute('aria-label', `Help for ${viewNames[activeView]}`);
     $('#mode-help-button').title = `Help for ${viewNames[activeView]}`;
   }
-  const helpDialog = $('#mode-help');
   if (!('closedBy' in HTMLDialogElement.prototype)) {
-    helpDialog.removeAttribute('closedby');
-    let backdropPointerDown = false;
-    const onBackdrop = event => {
-      const box = helpDialog.getBoundingClientRect();
-      return event.target === helpDialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
-    };
-    helpDialog.addEventListener('pointerdown', event => { backdropPointerDown = onBackdrop(event); });
-    helpDialog.addEventListener('pointercancel', () => { backdropPointerDown = false; });
-    helpDialog.addEventListener('click', event => {
-      if (backdropPointerDown && onBackdrop(event)) helpDialog.close();
-      backdropPointerDown = false;
-    });
+    for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+      dialog.removeAttribute('closedby');
+      let backdropPointerDown = false;
+      const onBackdrop = event => {
+        if (event.target !== dialog) return false;
+        const box = dialog.getBoundingClientRect();
+        return event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom;
+      };
+      dialog.addEventListener('pointerdown', event => { backdropPointerDown = event.button === 0 && onBackdrop(event); });
+      dialog.addEventListener('pointercancel', () => { backdropPointerDown = false; });
+      dialog.addEventListener('click', event => {
+        const dismiss = dialog.open && backdropPointerDown && onBackdrop(event);
+        backdropPointerDown = false;
+        if (!dismiss) return;
+        if (dialog.requestClose) dialog.requestClose();
+        else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+      });
+    }
   }
   $('#mode-help-button').addEventListener('click', () => {
     if (projectBusy || $('#mode-help').open) return;

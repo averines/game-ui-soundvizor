@@ -271,18 +271,21 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 .sound-card.is-fired{background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--panel-2)}
 .app-header .app-header__help{inline-size:24px;min-inline-size:24px;block-size:24px;height:24px;border:1px solid var(--border);border-radius:50%;font-weight:600}
 .app-header__help .ui-icon{inline-size:16px;block-size:16px}
-.mode-help{inline-size:min(560px,calc(100vw - 32px));max-inline-size:none;max-block-size:calc(100dvh - 64px);padding:0;overflow:hidden;border-radius:10px;box-shadow:var(--shadow-modal);flex-direction:column;opacity:0;scale:.96;translate:0 0}
-.mode-help[open]{display:flex;opacity:1;scale:1}
-@supports (transition-behavior:allow-discrete) and (overlay:auto){
-  .mode-help{transition:opacity .16s ease,scale .18s ease,translate .18s ease,display .18s,overlay .18s;transition-behavior:allow-discrete}
-  .mode-help::backdrop{opacity:0;transition:opacity .18s ease,display .18s,overlay .18s;transition-behavior:allow-discrete}
-  .mode-help[open]::backdrop{opacity:1}
-  @starting-style{
-    .mode-help[open]{opacity:0;scale:.96;translate:0 8px}
-    .mode-help[open]::backdrop{opacity:0}
+.mode-help{inline-size:min(560px,calc(100vw - 32px));max-inline-size:none;max-block-size:calc(100dvh - 64px);padding:0;overflow:hidden;border-radius:10px;box-shadow:var(--shadow-modal);flex-direction:column}
+.mode-help[open]{display:flex}
+@media (prefers-reduced-motion:no-preference){
+  @supports (transition-behavior:allow-discrete) and (overlay:auto){
+    dialog{opacity:0;scale:.9;transition:opacity .15s ease,scale .15s ease,display .15s allow-discrete,overlay .15s allow-discrete}
+    dialog::backdrop{opacity:0;transition:opacity .15s ease,display .15s allow-discrete,overlay .15s allow-discrete}
+    dialog[open]{opacity:1;scale:1}
+    dialog[open]::backdrop{opacity:1}
+    dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
+    @starting-style{
+      dialog[open]{opacity:0;scale:.9}
+      dialog[open]::backdrop{opacity:0}
+    }
   }
 }
-@media(prefers-reduced-motion:reduce){.mode-help,.mode-help[open],.mode-help::backdrop,.mode-help[open]::backdrop{transition:none;scale:none;translate:none}}
 .mode-help__header{display:flex;flex:none;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-5) 14px var(--sp-5) var(--sp-6);border-block-end:1px solid var(--border)}
 .mode-help__header h2{font-size:var(--fs-md);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .mode-help__header form{margin:0}

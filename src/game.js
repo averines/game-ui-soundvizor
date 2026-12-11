@@ -29,12 +29,12 @@
       <div class="play-content"></div>
       <div class="play-content play-content--outgoing" inert aria-hidden="true"></div>
       <p class="play-message" role="status" aria-atomic="true"></p>
-      <dialog class="play-dialog" id="${id}-credits" aria-labelledby="${id}-credits-title" aria-describedby="${id}-credits-description">
+      <dialog class="play-dialog" id="${id}-credits" aria-labelledby="${id}-credits-title" aria-describedby="${id}-credits-description" closedby="any">
         <h2 class="play-title" id="${id}-credits-title">Credits</h2>
         <p id="${id}-credits-description">Created by averines.</p>
         <form method="dialog" class="play-dialog-actions"><button class="play-button" data-play-hover="ui_button_hover" data-play-sound="ui_close_click" autofocus>Close</button></form>
       </dialog>
-      <dialog class="play-dialog" id="${id}-confirm-menu" aria-labelledby="${id}-confirm-menu-title" aria-describedby="${id}-confirm-menu-description">
+      <dialog class="play-dialog" id="${id}-confirm-menu" aria-labelledby="${id}-confirm-menu-title" aria-describedby="${id}-confirm-menu-description" closedby="any">
         <h2 class="play-title" id="${id}-confirm-menu-title">Return to main menu?</h2>
         <p id="${id}-confirm-menu-description">You can resume this game with Continue.</p>
         <form method="dialog" class="play-dialog-actions">

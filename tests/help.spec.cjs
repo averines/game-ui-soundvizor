@@ -3,7 +3,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { observeEvents } = require('./observe-events.cjs');
 const appUrl = pathToFileURL(path.join(__dirname, '../index.html')).href;
-test.use({ reducedMotion: 'reduce' });
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 for (const [view, name, purpose] of [
   ['stand', 'Playground', 'Build and audition sound assignments for common game UI events.'],
@@ -118,38 +118,60 @@ for (const fallback of [false, true]) {
     await expect(dialog).toBeHidden();
     await expect(help).toBeFocused();
   });
+
+  test(`outside click closes the Playground dialog and emits its close event (${fallback ? 'fallback' : 'native'})`, async ({ page }) => {
+    if (fallback) await page.addInitScript(() => { delete HTMLDialogElement.prototype.closedBy; });
+    await page.addInitScript(observeEvents);
+    await page.goto(appUrl);
+    const open = page.getByRole('button', { name: 'Open dialog', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Dialog', exact: true });
+    await open.click();
+    await dialog.getByRole('heading', { name: 'Dialog', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(10, 100);
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.__sfxEvents.filter(id => id.startsWith('ui_modal_') || id === 'ui_close_click')))
+      .toEqual(['ui_modal_open', 'ui_modal_close']);
+  });
 }
 
-test('help animates entrance and exit and honors reduced motion', async ({ page }) => {
+test('dialogs scale between 0.9 and 1 in 150 ms and honor reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(appUrl);
-  const dialog = page.locator('#mode-help');
-  const help = page.getByRole('button', { name: 'Help for Playground', exact: true });
-  await dialog.evaluate(el => {
-    window.__helpTransitions = [];
-    el.addEventListener('transitionrun', event => {
-      if (event.target === el && !event.pseudoElement) window.__helpTransitions.push({ phase: el.open ? 'open' : 'close', property: event.propertyName });
+  for (const [selector, label] of [['#mode-help', 'Help for Playground'], ['.game-dialog', 'Open dialog']]) {
+    const dialog = page.locator(selector);
+    const open = page.getByRole('button', { name: label, exact: true });
+    await dialog.evaluate(el => {
+      window.__dialogTransitions = [];
+      el.addEventListener('transitionrun', event => {
+        if (event.target !== el || event.pseudoElement || event.propertyName !== 'scale') return;
+        const transition = el.getAnimations().find(animation => animation.transitionProperty === 'scale');
+        const { duration } = transition.effect.getTiming();
+        const scales = transition.effect.getKeyframes().map(frame => Number(frame.scale));
+        window.__dialogTransitions.push({ duration, scales });
+      });
     });
-  });
-  await help.click();
-  await expect.poll(() => page.evaluate(() => window.__helpTransitions.filter(item => item.phase === 'open').map(item => item.property)))
-    .toEqual(expect.arrayContaining(['opacity', 'scale', 'translate']));
-  await dialog.evaluate(async el => { await Promise.allSettled(el.getAnimations().map(animation => animation.finished)); });
-  await expect(dialog).toHaveCSS('opacity', '1');
-  await expect(dialog).toHaveCSS('scale', '1');
-  const closingLayout = await dialog.evaluate(el => {
-    const layout = () => ({ width: el.offsetWidth, height: el.offsetHeight, titleTop: el.querySelector('h2').offsetTop, bodyHeight: el.querySelector('.mode-help__body').offsetHeight });
-    const before = layout();
-    el.close();
-    return { before, during: layout() };
-  });
-  expect(closingLayout.during).toEqual(closingLayout.before);
-  await expect.poll(() => page.evaluate(() => window.__helpTransitions.filter(item => item.phase === 'close').map(item => item.property)))
-    .toEqual(expect.arrayContaining(['opacity', 'scale']));
-  await expect(dialog).toBeHidden();
-  expect(await page.evaluate(() => window.__helpTransitions.filter(item => item.phase === 'close').map(item => item.property))).not.toContain('translate');
+    await open.click();
+    await expect.poll(() => page.evaluate(() => window.__dialogTransitions)).toEqual([{ duration: 150, scales: [0.9, 1] }]);
+    await expect(dialog).toHaveCSS('scale', '1');
+    const closingLayout = await dialog.evaluate(el => {
+      const layout = () => ({ width: el.offsetWidth, height: el.offsetHeight, titleTop: el.querySelector('h2').offsetTop });
+      const before = layout();
+      el.close();
+      return { before, during: layout() };
+    });
+    expect(closingLayout.during).toEqual(closingLayout.before);
+    await expect.poll(() => page.evaluate(() => window.__dialogTransitions)).toEqual([
+      { duration: 150, scales: [0.9, 1] },
+      { duration: 150, scales: [1, 0.9] }
+    ]);
+    await expect(dialog).toBeHidden();
+  }
+
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await help.click();
+  await page.getByRole('button', { name: 'Help for Playground', exact: true }).click();
+  const dialog = page.locator('#mode-help');
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS('transition-duration', '0s');
   expect(await dialog.evaluate(el => el.getAnimations().length)).toBe(0);

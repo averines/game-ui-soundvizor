@@ -32,8 +32,8 @@
       </section>
       <section class="game-section game-section-modal">
         ${heading('Dialog', [['ui_modal_open', 'Open'], ['ui_modal_close', 'Close'], ['ui_close_click', 'Close button']])}
-        <div class="game-control-row"><button type="button" class="game-button" data-action="modal-open">Open dialog ${SFXIcons.markup('window')}</button><span class="game-hint">Close with the button or Esc</span></div>
-        <dialog class="game-dialog" aria-labelledby="${uid}-dialog-title">
+        <div class="game-control-row"><button type="button" class="game-button" data-action="modal-open">Open dialog ${SFXIcons.markup('window')}</button><span class="game-hint">Close with the button, Esc, or a click outside</span></div>
+        <dialog class="game-dialog" aria-labelledby="${uid}-dialog-title" closedby="any">
           <h2 id="${uid}-dialog-title">Dialog</h2>
           <form method="dialog"><button class="game-button game-primary" type="submit" data-action="close-button" data-hover="ui_button_hover" autofocus>Close dialog</button></form>
         </dialog>

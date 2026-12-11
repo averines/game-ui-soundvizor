@@ -296,18 +296,21 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 .sound-card.is-fired{background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--panel-2)}
 .app-header .app-header__help{inline-size:24px;min-inline-size:24px;block-size:24px;height:24px;border:1px solid var(--border);border-radius:50%;font-weight:600}
 .app-header__help .ui-icon{inline-size:16px;block-size:16px}
-.mode-help{inline-size:min(560px,calc(100vw - 32px));max-inline-size:none;max-block-size:calc(100dvh - 64px);padding:0;overflow:hidden;border-radius:10px;box-shadow:var(--shadow-modal);flex-direction:column;opacity:0;scale:.96;translate:0 0}
-.mode-help[open]{display:flex;opacity:1;scale:1}
-@supports (transition-behavior:allow-discrete) and (overlay:auto){
-  .mode-help{transition:opacity .16s ease,scale .18s ease,translate .18s ease,display .18s,overlay .18s;transition-behavior:allow-discrete}
-  .mode-help::backdrop{opacity:0;transition:opacity .18s ease,display .18s,overlay .18s;transition-behavior:allow-discrete}
-  .mode-help[open]::backdrop{opacity:1}
-  @starting-style{
-    .mode-help[open]{opacity:0;scale:.96;translate:0 8px}
-    .mode-help[open]::backdrop{opacity:0}
+.mode-help{inline-size:min(560px,calc(100vw - 32px));max-inline-size:none;max-block-size:calc(100dvh - 64px);padding:0;overflow:hidden;border-radius:10px;box-shadow:var(--shadow-modal);flex-direction:column}
+.mode-help[open]{display:flex}
+@media (prefers-reduced-motion:no-preference){
+  @supports (transition-behavior:allow-discrete) and (overlay:auto){
+    dialog{opacity:0;scale:.9;transition:opacity .15s ease,scale .15s ease,display .15s allow-discrete,overlay .15s allow-discrete}
+    dialog::backdrop{opacity:0;transition:opacity .15s ease,display .15s allow-discrete,overlay .15s allow-discrete}
+    dialog[open]{opacity:1;scale:1}
+    dialog[open]::backdrop{opacity:1}
+    dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
+    @starting-style{
+      dialog[open]{opacity:0;scale:.9}
+      dialog[open]::backdrop{opacity:0}
+    }
   }
 }
-@media(prefers-reduced-motion:reduce){.mode-help,.mode-help[open],.mode-help::backdrop,.mode-help[open]::backdrop{transition:none;scale:none;translate:none}}
 .mode-help__header{display:flex;flex:none;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:var(--sp-5) 14px var(--sp-5) var(--sp-6);border-block-end:1px solid var(--border)}
 .mode-help__header h2{font-size:var(--fs-md);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .mode-help__header form{margin:0}
@@ -909,8 +912,8 @@ dialog h2{color:var(--text-strong)}
       </section>
     </div>
   </dialog>
-  <dialog id="delete-dialog" aria-labelledby="delete-heading"><h2 id="delete-heading">Delete sound?</h2><p id="delete-description"></p><form method="dialog"><button class="button button--outline" value="cancel" autofocus>Cancel</button><button class="button button--danger" value="delete">Delete</button></form></dialog>
-  <dialog id="project-replace-dialog" aria-labelledby="project-replace-heading"><h2 id="project-replace-heading">Open another project?</h2><p>Your current workspace will be replaced. Save it to a file if you want to return to it later.</p><form method="dialog"><button class="button button--outline" value="cancel" autofocus>Cancel</button><button class="button button--outline" value="save">Save current and open</button><button class="button button--primary" value="open">Open project</button></form></dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-heading" closedby="any"><h2 id="delete-heading">Delete sound?</h2><p id="delete-description"></p><form method="dialog"><button class="button button--outline" value="cancel" autofocus>Cancel</button><button class="button button--danger" value="delete">Delete</button></form></dialog>
+  <dialog id="project-replace-dialog" aria-labelledby="project-replace-heading" closedby="any"><h2 id="project-replace-heading">Open another project?</h2><p>Your current workspace will be replaced. Save it to a file if you want to return to it later.</p><form method="dialog"><button class="button button--outline" value="cancel" autofocus>Cancel</button><button class="button button--outline" value="save">Save current and open</button><button class="button button--primary" value="open">Open project</button></form></dialog>
   <input type="file" id="project-input" accept=".sfxproj" hidden>
   <input type="file" id="file-input" accept="audio/*,.wav,.mp3,.ogg" multiple hidden>
   <input type="file" id="relink-input" accept="audio/*,.wav,.mp3,.ogg" hidden>
@@ -1723,12 +1726,12 @@ dialog h2{color:var(--text-strong)}
       <div class="play-content"></div>
       <div class="play-content play-content--outgoing" inert aria-hidden="true"></div>
       <p class="play-message" role="status" aria-atomic="true"></p>
-      <dialog class="play-dialog" id="${id}-credits" aria-labelledby="${id}-credits-title" aria-describedby="${id}-credits-description">
+      <dialog class="play-dialog" id="${id}-credits" aria-labelledby="${id}-credits-title" aria-describedby="${id}-credits-description" closedby="any">
         <h2 class="play-title" id="${id}-credits-title">Credits</h2>
         <p id="${id}-credits-description">Created by averines.</p>
         <form method="dialog" class="play-dialog-actions"><button class="play-button" data-play-hover="ui_button_hover" data-play-sound="ui_close_click" autofocus>Close</button></form>
       </dialog>
-      <dialog class="play-dialog" id="${id}-confirm-menu" aria-labelledby="${id}-confirm-menu-title" aria-describedby="${id}-confirm-menu-description">
+      <dialog class="play-dialog" id="${id}-confirm-menu" aria-labelledby="${id}-confirm-menu-title" aria-describedby="${id}-confirm-menu-description" closedby="any">
         <h2 class="play-title" id="${id}-confirm-menu-title">Return to main menu?</h2>
         <p id="${id}-confirm-menu-description">You can resume this game with Continue.</p>
         <form method="dialog" class="play-dialog-actions">
@@ -2129,8 +2132,8 @@ dialog h2{color:var(--text-strong)}
       </section>
       <section class="game-section game-section-modal">
         ${heading('Dialog', [['ui_modal_open', 'Open'], ['ui_modal_close', 'Close'], ['ui_close_click', 'Close button']])}
-        <div class="game-control-row"><button type="button" class="game-button" data-action="modal-open">Open dialog ${SFXIcons.markup('window')}</button><span class="game-hint">Close with the button or Esc</span></div>
-        <dialog class="game-dialog" aria-labelledby="${uid}-dialog-title">
+        <div class="game-control-row"><button type="button" class="game-button" data-action="modal-open">Open dialog ${SFXIcons.markup('window')}</button><span class="game-hint">Close with the button, Esc, or a click outside</span></div>
+        <dialog class="game-dialog" aria-labelledby="${uid}-dialog-title" closedby="any">
           <h2 id="${uid}-dialog-title">Dialog</h2>
           <form method="dialog"><button class="game-button game-primary" type="submit" data-action="close-button" data-hover="ui_button_hover" autofocus>Close dialog</button></form>
         </dialog>
@@ -4142,20 +4145,25 @@ dialog h2{color:var(--text-strong)}
     $('#mode-help-button').setAttribute('aria-label', `Help for ${viewNames[activeView]}`);
     $('#mode-help-button').title = `Help for ${viewNames[activeView]}`;
   }
-  const helpDialog = $('#mode-help');
   if (!('closedBy' in HTMLDialogElement.prototype)) {
-    helpDialog.removeAttribute('closedby');
-    let backdropPointerDown = false;
-    const onBackdrop = event => {
-      const box = helpDialog.getBoundingClientRect();
-      return event.target === helpDialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
-    };
-    helpDialog.addEventListener('pointerdown', event => { backdropPointerDown = onBackdrop(event); });
-    helpDialog.addEventListener('pointercancel', () => { backdropPointerDown = false; });
-    helpDialog.addEventListener('click', event => {
-      if (backdropPointerDown && onBackdrop(event)) helpDialog.close();
-      backdropPointerDown = false;
-    });
+    for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+      dialog.removeAttribute('closedby');
+      let backdropPointerDown = false;
+      const onBackdrop = event => {
+        if (event.target !== dialog) return false;
+        const box = dialog.getBoundingClientRect();
+        return event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom;
+      };
+      dialog.addEventListener('pointerdown', event => { backdropPointerDown = event.button === 0 && onBackdrop(event); });
+      dialog.addEventListener('pointercancel', () => { backdropPointerDown = false; });
+      dialog.addEventListener('click', event => {
+        const dismiss = dialog.open && backdropPointerDown && onBackdrop(event);
+        backdropPointerDown = false;
+        if (!dismiss) return;
+        if (dialog.requestClose) dialog.requestClose();
+        else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+      });
+    }
   }
   $('#mode-help-button').addEventListener('click', () => {
     if (projectBusy || $('#mode-help').open) return;
