@@ -11,6 +11,7 @@
 - Enlarge the view switch and use the accent color for its border and active segment.
 - Use a Lucide checkbox icon for the checked Keep silent menu item.
 - Put the icon before the Open dialog label and add a side-quest joke to the Playground dialog.
+- Highlight inactive view switch segments on hover.
 
 ## 1.0.0 - 2026-11-28
 
