@@ -1,5 +1,5 @@
 /*
- * cable, folder-open, plus, save, and square-check icons from Lucide: https://lucide.dev/icons/
+ * cable, check, folder-open, plus, and save icons from Lucide: https://lucide.dev/icons/
  * ISC License
  * Copyright (c) 2026 Lucide Icons and Contributors
  *
@@ -57,7 +57,7 @@
     'align-bottom': '<path d="M3 20h18M7 4v12M12 8v8M17 4v12"/>',
     window: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
-    'square-check': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m16 9-5.5 5.5L8 12"/>',
+    'lucide-check': '<path d="M20 6 9 17l-5-5"/>',
     grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
     warning: '<path d="m12 3 10 18H2ZM12 9v4M12 17h.01"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',

@@ -143,7 +143,10 @@ test('stand silence checkbox synchronizes markers, sidebar and output through hi
   await expect(card(page).locator('.port--output')).not.toHaveClass(/is-connected/);
   await event(page, origin).locator('span').click({ button: 'right' });
   await expect(silenceItem(page)).toHaveAttribute('aria-checked', 'true');
-  await expect(silenceItem(page).locator('svg:has(rect)')).toBeVisible();
+  const icon = silenceItem(page).locator('svg');
+  await expect(icon).toBeVisible();
+  await expect(icon.locator('path')).toHaveAttribute('d', 'M20 6 9 17l-5-5');
+  await expect(icon.locator('rect')).toHaveCount(0);
   await silenceItem(page).click();
   await expectQuiet(page, origin, false);
   await expect(row(page, origin)).toContainText('Unassigned');
