@@ -13,6 +13,7 @@
 - Put the icon before the Open dialog label and add a side-quest joke to the Playground dialog.
 - Highlight inactive view switch segments on hover.
 - Scale each sound card waveform to make quiet clicks visible, and show durations without a unit suffix.
+- Move the duration slightly right on sound cards.
 
 ## 1.0.0 - 2026-11-28
 
