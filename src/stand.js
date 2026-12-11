@@ -32,9 +32,10 @@
       </section>
       <section class="game-section game-section-modal">
         ${heading('Dialog', [['ui_modal_open', 'Open'], ['ui_modal_close', 'Close'], ['ui_close_click', 'Close button']])}
-        <div class="game-control-row"><button type="button" class="game-button" data-action="modal-open">Open dialog ${SFXIcons.markup('window')}</button><span class="game-hint">Close with the button, Esc, or a click outside</span></div>
-        <dialog class="game-dialog" aria-labelledby="${uid}-dialog-title" closedby="any">
+        <div class="game-control-row"><button type="button" class="game-button" data-action="modal-open">${SFXIcons.markup('window')} Open dialog</button><span class="game-hint">Close with the button, Esc, or a click outside</span></div>
+        <dialog class="game-dialog" aria-labelledby="${uid}-dialog-title" aria-describedby="${uid}-dialog-description" closedby="any">
           <h2 id="${uid}-dialog-title">Dialog</h2>
+          <p id="${uid}-dialog-description">Side quest unlocked. Close this dialog to claim your reward of one fewer dialog.</p>
           <form method="dialog"><button class="game-button game-primary" type="submit" data-action="close-button" data-hover="ui_button_hover" autofocus>Close dialog</button></form>
         </dialog>
       </section>
