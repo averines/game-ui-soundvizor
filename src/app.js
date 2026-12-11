@@ -903,6 +903,7 @@
   const disconnectItem = element('button', 'assignment-menu__item');
   disconnectItem.type = 'button';
   const silenceItem = element('button', 'assignment-menu__item assignment-menu__silence', 'Keep silent');
+  silenceItem.prepend(SFXIcons.create('square-check'));
   silenceItem.type = 'button'; silenceItem.hidden = true;
   silenceItem.setAttribute('role', 'menuitemcheckbox');
   silenceItem.setAttribute('aria-label', 'Keep silent');

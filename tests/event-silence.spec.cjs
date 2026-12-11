@@ -84,6 +84,7 @@ async function setQuietFromContext(page, id) {
   await event(page, id).locator('span').click({ button: 'right' });
   await expect(silenceItem(page)).toHaveAttribute('role', 'menuitemcheckbox');
   await expect(silenceItem(page)).toHaveText('Keep silent');
+  await expect(silenceItem(page).locator('svg')).toBeHidden();
   await silenceItem(page).click();
   await expect(page.locator('.assignment-menu')).toBeHidden();
   await settled(page);
@@ -142,6 +143,7 @@ test('stand silence checkbox synchronizes markers, sidebar and output through hi
   await expect(card(page).locator('.port--output')).not.toHaveClass(/is-connected/);
   await event(page, origin).locator('span').click({ button: 'right' });
   await expect(silenceItem(page)).toHaveAttribute('aria-checked', 'true');
+  await expect(silenceItem(page).locator('svg:has(rect)')).toBeVisible();
   await silenceItem(page).click();
   await expectQuiet(page, origin, false);
   await expect(row(page, origin)).toContainText('Unassigned');
