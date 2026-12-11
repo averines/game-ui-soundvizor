@@ -7,6 +7,7 @@
 - Mark the existing SoundVizor title as the main page heading.
 - Soften the background grid in the sound card area.
 - Add spacing above the Playground menu’s keyboard hint.
+- Use a slashed circle and a standard cursor for silent events. Give the Playground’s button examples clearer labels and a neutral color for the standard button.
 
 ## 1.0.0 - 2026-11-28
 

@@ -21,9 +21,9 @@
       <section class="game-section">
         ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_back_click', 'Back']])}
         <div class="game-action-grid">
-          <button type="button" class="game-button game-primary" data-action="button-click" data-hover="ui_button_hover">Apply</button>
-          <button type="button" class="game-button game-unavailable" aria-disabled="true" data-action="button-disabled" data-hover="ui_button_hover" title="Click to test the disabled action sound">Disabled ${SFXIcons.markup('silence')}</button>
-          <button type="button" class="game-button" data-action="back" data-hover="ui_button_hover">Back</button>
+          <button type="button" class="game-button game-button--neutral" data-action="button-click" data-hover="ui_button_hover">Just btn</button>
+          <button type="button" class="game-button game-unavailable" aria-disabled="true" data-action="button-disabled" data-hover="ui_button_hover" title="Click to test the disabled action sound">Disabled btn</button>
+          <button type="button" class="game-button" data-action="back" data-hover="ui_button_hover">Back btn</button>
         </div>
       </section>
       <section class="game-section">

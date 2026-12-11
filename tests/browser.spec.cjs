@@ -109,7 +109,7 @@ test('stand events flash their sound card and overlapping events extend the shar
   const name = sound.locator('.sound-card__name');
   const before = await name.evaluate(el => getComputedStyle(el).color);
   const selection = await sound.evaluate(el => el.classList.contains('is-selected'));
-  await page.getByRole('button', { name: 'Apply', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Just btn', exact: true }).press('Enter');
   await expect(sound).toHaveClass(/is-fired/);
   await expect(slot(page, 'ui_button_click')).toHaveClass(/is-fired/);
   await expect(name).toHaveCSS('color', before);
@@ -139,13 +139,13 @@ test('card feedback follows the audition candidate, respects silence and clears 
   await slot(page, 'ui_button_click').locator('.event-slot__audition').press('Enter');
   await page.locator('#audition-next').press('Enter');
   await expect(success).toHaveClass(/is-candidate/);
-  await page.getByRole('button', { name: 'Apply', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Just btn', exact: true }).press('Enter');
   await expect(success).toHaveClass(/is-fired/);
   await expect(click).not.toHaveClass(/is-fired/);
   await page.clock.runFor(221);
   await page.locator('#audition-cancel').press('Enter');
   await slot(page, 'ui_button_click').locator('.event-slot__silence').press('Enter');
-  await page.getByRole('button', { name: 'Apply', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Just btn', exact: true }).press('Enter');
   await expect(slot(page, 'ui_button_click')).toHaveClass(/is-fired/);
   await expect(page.locator('.sound-card.is-fired')).toHaveCount(0);
   await page.getByRole('button', { name: 'Boot screen action', exact: true }).press('Enter');
@@ -183,7 +183,7 @@ test('first-run sample works offline, plays real audio, exports and restores as 
   }
   expect(info.assignments).toMatchObject({ ui_button_hover: 'Sample hover.wav', ui_button_click: 'Sample click.wav', ui_notification_success: 'Sample success.wav' });
   expect(await page.evaluate(() => window.__audioStarts)).toEqual([]);
-  await page.getByRole('button', { name: 'Apply', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Just btn', exact: true }).press('Enter');
   await expect.poll(() => page.evaluate(() => window.__audioStarts.length)).toBe(1);
   await page.getByRole('button', { name: 'Success', exact: true }).press('Enter');
   await expect.poll(() => page.evaluate(() => window.__audioStarts.length)).toBe(2);
@@ -439,11 +439,11 @@ test('every stand control emits its assigned event through real Web Audio', asyn
   await log.focus();
   await action('ui_scroll_step', () => page.keyboard.press('ArrowDown'));
   await action('ui_scroll_boundary', () => page.keyboard.press('End'));
-  await action('ui_button_hover', () => page.getByRole('button', { name: 'Apply', exact: true }).hover());
-  await action('ui_button_click', () => page.getByRole('button', { name: 'Apply', exact: true }).click());
-  await action('ui_back_click', () => page.getByRole('button', { name: 'Back', exact: true }).click());
+  await action('ui_button_hover', () => page.getByRole('button', { name: 'Just btn', exact: true }).hover());
+  await action('ui_button_click', () => page.getByRole('button', { name: 'Just btn', exact: true }).click());
+  await action('ui_back_click', () => page.getByRole('button', { name: 'Back btn', exact: true }).click());
   // aria-disabled communicates unavailable gameplay, but the demonstration intentionally accepts attempts.
-  await action('ui_button_disabled_click', () => page.locator('#game-host [data-action="button-disabled"]').press('Enter'));
+  await action('ui_button_disabled_click', () => page.getByRole('button', { name: 'Disabled btn', exact: true }).press('Enter'));
   await action('ui_modal_open', () => page.getByRole('button', { name: /Open dialog/ }).click());
   const beforeClose = await page.evaluate(() => window.__sfxEvents.length);
   await action('ui_close_click', () => page.getByRole('dialog', { name: 'Dialog', exact: true }).getByRole('button', { name: 'Close dialog', exact: true }).press('Enter'));

@@ -344,7 +344,7 @@ test('audition arrows keep working after playground clicks without moving focus 
   expect(await page.evaluate(() => window.__group12Starts.at(-1).duration)).toBeCloseTo(0.24, 2);
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#audition-source')).toContainText(firstAudio.name);
-  await page.locator('#game-host').getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.locator('#game-host').getByRole('button', { name: 'Just btn', exact: true }).click();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#audition-source')).toContainText(secondAudio.name);
   await page.locator('#game-host').getByRole('button', { name: 'Open dialog', exact: true }).click();

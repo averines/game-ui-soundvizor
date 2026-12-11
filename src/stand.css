@@ -26,6 +26,9 @@
 .game-button:active, .game-button.game-feedback { background: var(--accent-bg); border-color: var(--game-accent); }
 .game-button.game-primary { color: var(--on-accent); background: var(--game-accent); border-color: var(--game-accent); }
 .game-button.game-primary:hover { background: var(--accent-hover); }
+.game-button.game-button--neutral { color: var(--bg); background: #b5b5bf; border-color: transparent; }
+.game-button.game-button--neutral:hover { background: #c7c7cf; }
+.game-button.game-button--neutral:is(:active, .game-feedback) { background: var(--text); border-color: transparent; }
 .game-events { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 11px; }
 .game-event { display: inline-flex; align-items: center; gap: 5px; color: var(--game-muted); font-size: var(--fs-xxs); white-space: nowrap; }
 .game-event .port { flex: 0 0 auto; }

@@ -94,6 +94,8 @@ async function expectQuiet(page, id, quiet = true) {
     await expect(event(page, id)).toHaveClass(/is-silent/);
     await expect(port(page, id)).toHaveClass(/is-silent/);
     await expect(port(page, id)).toHaveAttribute('aria-disabled', 'true');
+    await expect(port(page, id)).toHaveCSS('cursor', 'default');
+    await expect(port(page, id).locator('svg circle')).toHaveCount(1);
     expect(await port(page, id).evaluate(node => node.disabled)).toBe(false);
     await expect(row(page, id)).toHaveClass(/is-silent/);
     await expect(row(page, id)).toContainText('Keep silent');
@@ -102,6 +104,7 @@ async function expectQuiet(page, id, quiet = true) {
     await expect(event(page, id)).not.toHaveClass(/is-silent/);
     await expect(port(page, id)).not.toHaveClass(/is-silent/);
     await expect(port(page, id)).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(port(page, id).locator('svg')).toHaveCount(0);
     await expect(row(page, id)).not.toHaveClass(/is-silent/);
     await expect(row(page, id).locator('.event-slot__silence')).toHaveAttribute('aria-pressed', 'false');
   }
@@ -167,6 +170,8 @@ test('mouse and keyboard new-wire attempts cannot override silence, write storag
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
   await expect(event(page, origin)).not.toHaveClass(/is-wire-target/);
+  await expect(port(page, origin)).toHaveCSS('cursor', 'default');
+  await expect(target).toHaveCSS('cursor', 'default');
   await page.mouse.up();
   await output.press('Enter');
   await row(page, origin).locator('.port--input').press('Enter');

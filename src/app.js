@@ -398,7 +398,11 @@
       row.querySelector('.event-slot__silence').title = silent ? 'Allow sound assignment' : 'Keep silent';
       for (const port of document.querySelectorAll(`.port--input[data-event="${event.id}"]`)) {
         port.classList.toggle('is-connected', !!sound);
-        port.classList.toggle('is-silent', silent);
+        if (port.classList.contains('is-silent') !== silent) {
+          port.classList.toggle('is-silent', silent);
+          if (silent) port.append(SFXIcons.create('silence'));
+          else port.replaceChildren();
+        }
         port.setAttribute('aria-disabled', String(silent));
         port.closest('.game-event')?.classList.toggle('is-silent', silent);
         port.style.setProperty('--sound-color', soundColor(sound));
