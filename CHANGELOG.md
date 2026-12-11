@@ -6,6 +6,7 @@
 - Keep the header at the same height when switching views and align segmented controls with the other buttons.
 - Mark the existing SoundVizor title as the main page heading.
 - Soften the background grid in the sound card area.
+- Add spacing above the Playground menu’s keyboard hint.
 
 ## 1.0.0 - 2026-11-28
 
