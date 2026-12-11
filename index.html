@@ -3038,9 +3038,11 @@ dialog h2{color:var(--text-strong)}
     svg.setAttribute('viewBox', '0 0 198 44');
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('aria-label', 'Audio waveform');
+    // Scale to the track peak without overemphasizing near-silent signals.
+    const referencePeak = peaks.reduce((max, peak) => Math.max(max, peak), 0.05);
     for (let i = 0; i < peaks.length; i += 1) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      const height = Math.max(1, peaks[i] * 40);
+      const height = Math.max(1, peaks[i] / referencePeak * 40);
       const x = (i + .5) * 198 / peaks.length;
       line.setAttribute('x1', x); line.setAttribute('x2', x);
       line.setAttribute('y1', 22 - height / 2); line.setAttribute('y2', 22 + height / 2);
@@ -3196,7 +3198,7 @@ dialog h2{color:var(--text-strong)}
     attachCardInfo(card, header, sound);
     header.append(remove);
     const meta = element('div', 'sound-card__meta');
-    const duration = element('span', 'sound-card__duration', sound.loading ? 'Decoding…' : sound.available === false ? 'File unavailable' : `${sound.duration.toFixed(2)} s`);
+    const duration = element('span', 'sound-card__duration', sound.loading ? 'Decoding…' : sound.available === false ? 'File unavailable' : sound.duration.toFixed(2));
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.classList.add('sound-card__wave');
     paintWave(svg, sound.peaks, soundColor(sound));

@@ -5,7 +5,7 @@ const { observeEvents } = require('./observe-events.cjs');
 
 const appUrl = pathToFileURL(path.join(__dirname, '../index.html')).href;
 
-function audio(name, duration = 0.12, frequency = 440) {
+function audio(name, duration = 0.12, frequency = 440, amplitude = 8000) {
   const sampleRate = 22050;
   const samples = Math.round(sampleRate * duration);
   const buffer = Buffer.alloc(44 + samples * 2);
@@ -15,7 +15,7 @@ function audio(name, duration = 0.12, frequency = 440) {
   buffer.writeUInt32LE(sampleRate, 24); buffer.writeUInt32LE(sampleRate * 2, 28);
   buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34);
   buffer.write('data', 36); buffer.writeUInt32LE(samples * 2, 40);
-  for (let i = 0; i < samples; i++) buffer.writeInt16LE(Math.round(Math.sin(i * Math.PI * 2 * frequency / sampleRate) * 8000), 44 + i * 2);
+  for (let i = 0; i < samples; i++) buffer.writeInt16LE(Math.round(Math.sin(i * Math.PI * 2 * frequency / sampleRate) * amplitude), 44 + i * 2);
   return { name, mimeType: 'audio/wav', buffer };
 }
 
@@ -827,6 +827,25 @@ test('game supports manual menu, settings, pause and exit flow and uses live sha
   await game.getByRole('button', { name: 'Exit', exact: true }).click();
   await expect(game.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await expect(page.locator('[data-view="stand"]')).toBeVisible();
+});
+
+test('card waveform reveals quiet transients without amplifying near silence', async ({ page }) => {
+  await open(page);
+  const quiet = audio('quiet.wav', 0.08, 440, 1800);
+  quiet.buffer.fill(0, 44 + (quiet.buffer.length - 44) / 2);
+  const nearSilent = audio('near-silent.wav', 0.12, 440, 10);
+  await importAudio(page, [quiet, nearSilent]);
+  const lineHeights = file => card(page, file.name).locator('.sound-card__wave line')
+    .evaluateAll(lines => lines.map(line => line.getBoundingClientRect().height));
+  const quietHeights = await lineHeights(quiet);
+  const nearSilentHeights = await lineHeights(nearSilent);
+  expect(Math.max(...quietHeights)).toBeGreaterThan(20);
+  expect(Math.min(...quietHeights)).toBeLessThan(1);
+  expect(Math.max(...nearSilentHeights)).toBeLessThan(1);
+  await expect(card(page, quiet.name).locator('.sound-card__duration')).toHaveText('0.08');
+  await page.reload();
+  await expect(card(page, quiet.name).locator('.sound-card__wave line')).toHaveCount(72);
+  expect(await lineHeights(quiet)).toEqual(quietHeights);
 });
 
 test('compact card exposes metadata on hover and keyboard focus and plays from the button padding without dragging', async ({ page }) => {

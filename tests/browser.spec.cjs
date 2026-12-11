@@ -266,8 +266,8 @@ test('batch import isolates bad audio, distinguishes equal names, deduplicates b
   expect(new Set(ids).size).toBe(3);
   await expect(cards(page).nth(0)).toContainText('same.wav');
   await expect(cards(page).nth(1)).toContainText('same.wav');
-  await expect(cards(page).nth(0).locator('.sound-card__meta')).toContainText('0.12 s');
-  await expect(cards(page).nth(1).locator('.sound-card__meta')).toContainText('0.24 s');
+  await expect(cards(page).nth(0).locator('.sound-card__duration')).toHaveText('0.12');
+  await expect(cards(page).nth(1).locator('.sound-card__duration')).toHaveText('0.24');
   await expect(cards(page).nth(0).locator('.sound-card__wave')).toBeVisible();
   await cards(page).nth(0).getByRole('button', { name: 'Preview same.wav', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__audioStarts.length)).toBe(1);
@@ -579,8 +579,8 @@ test('file drop imports multiple browser Files and dropping elsewhere preserves 
     await expect(page.locator('#sound-viewport')).not.toHaveClass(/is-dropping/);
     await expect(page.locator('body')).toHaveAttribute('data-save-state', 'saved');
     const first = cards(page).filter({ hasText: 'dropped-click.wav' });
-    await expect(first.locator('.sound-card__meta')).toContainText('0.12 s');
-    await expect(cards(page).filter({ hasText: 'dropped-hover.wav' }).locator('.sound-card__meta')).toContainText('0.24 s');
+    await expect(first.locator('.sound-card__duration')).toHaveText('0.12');
+    await expect(cards(page).filter({ hasText: 'dropped-hover.wav' }).locator('.sound-card__duration')).toHaveText('0.24');
     await first.getByRole('button', { name: 'Preview dropped-click.wav', exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__audioStarts.length)).toBe(1);
     await connect(page, first, 'ui_start_click', 'dropped-click.wav');
