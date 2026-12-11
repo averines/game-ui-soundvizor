@@ -257,6 +257,7 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 .export-table-wrap{margin:var(--sp-6);border:1px solid var(--border);border-radius:0}
 .export-table th{padding:var(--sp-4) var(--sp-5)}
 .export-table td{padding:var(--sp-2) var(--sp-5)}
+.export-table tbody tr:hover{background:var(--panel)}
 .export-event-key{font:var(--fs-xs) var(--mono);color:var(--muted)}
 .export-table .export-error:empty{display:none}
 #export-summary{padding:var(--sp-4) var(--sp-5);color:var(--muted)}
@@ -339,7 +340,8 @@ dialog h2{color:var(--text-strong)}
 #sound-search:hover:not(:disabled),.export-table input:hover:not(:disabled){border-color:var(--border)}
 #sound-search:focus,.export-table input:focus{outline:none;border-color:var(--accent)}
 .export-table input[aria-invalid=true]{border-color:var(--danger)}
-.export-status--ready{color:var(--ok)}
+.export-status--ready{color:var(--accent)}
+.export-status:not(.export-status--ready)>.ui-icon{display:none}
 :is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .view-switch__button:focus-visible{outline-offset:-3px}
 .view-switch__button.is-active:focus-visible{outline-color:var(--on-accent)}
@@ -4108,7 +4110,9 @@ dialog h2{color:var(--text-strong)}
 
   function renderExport() {
     const tbody = $('#export-rows');
-    for (const event of core.EVENTS) {
+    const eventsById = new Map(core.EVENTS.map(event => [event.id, event]));
+    for (const id of slotElements.keys()) {
+      const event = eventsById.get(id);
       const tr = element('tr'); tr.dataset.event = event.id;
       const name = element('td', '', event.label);
       const key = element('td', 'export-event-key', event.id);
@@ -4130,15 +4134,21 @@ dialog h2{color:var(--text-strong)}
       error.id = `export-error-${event.id}`;
       input.setAttribute('aria-describedby', error.id);
       custom.append(input, error);
-      const output = element('td', 'output-name');
+      const output = element('td');
       const status = element('td', 'export-status');
+      const readyIcon = SFXIcons.create('lucide-check');
+      readyIcon.removeAttribute('aria-hidden');
+      readyIcon.setAttribute('role', 'img');
+      readyIcon.setAttribute('aria-label', 'Ready');
+      const statusText = document.createTextNode('');
+      status.append(readyIcon, statusText);
       tr.append(name, key, source, custom, output, status); tbody.append(tr);
-      exportElements.set(event.id, { input, error, source, output, status });
+      exportElements.set(event.id, { input, error, source, output, status, statusText });
     }
   }
   function updateExport() {
     const rows = core.getExportRows(state.sounds, state.assignments, state.overrides, state.silentEvents);
-    const labels = { ready: 'Ready', unassigned: 'Unassigned', silent: 'Keep silent', missing: 'File unavailable', invalid: 'Invalid filename' };
+    const labels = { unassigned: 'Unassigned', silent: 'Keep silent', missing: 'File unavailable', invalid: 'Invalid filename' };
     for (const row of rows) {
       const nodes = exportElements.get(row.eventId);
       if (!nodes) continue;
@@ -4146,8 +4156,9 @@ dialog h2{color:var(--text-strong)}
       nodes.input.setAttribute('aria-invalid', String(row.status === 'invalid'));
       nodes.source.textContent = row.sourceName || '—';
       nodes.output.textContent = row.outputName || '—';
+      nodes.output.classList.toggle('output-name', Boolean(row.outputName));
       nodes.error.textContent = row.error;
-      nodes.status.textContent = labels[row.status];
+      nodes.statusText.data = labels[row.status] ?? '';
       nodes.status.className = `export-status export-status--${row.status}`;
     }
     const invalidCount = rows.filter(row => row.status === 'invalid' || row.status === 'missing').length;

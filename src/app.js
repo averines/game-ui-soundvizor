@@ -1500,7 +1500,9 @@
 
   function renderExport() {
     const tbody = $('#export-rows');
-    for (const event of core.EVENTS) {
+    const eventsById = new Map(core.EVENTS.map(event => [event.id, event]));
+    for (const id of slotElements.keys()) {
+      const event = eventsById.get(id);
       const tr = element('tr'); tr.dataset.event = event.id;
       const name = element('td', '', event.label);
       const key = element('td', 'export-event-key', event.id);
@@ -1522,15 +1524,21 @@
       error.id = `export-error-${event.id}`;
       input.setAttribute('aria-describedby', error.id);
       custom.append(input, error);
-      const output = element('td', 'output-name');
+      const output = element('td');
       const status = element('td', 'export-status');
+      const readyIcon = SFXIcons.create('lucide-check');
+      readyIcon.removeAttribute('aria-hidden');
+      readyIcon.setAttribute('role', 'img');
+      readyIcon.setAttribute('aria-label', 'Ready');
+      const statusText = document.createTextNode('');
+      status.append(readyIcon, statusText);
       tr.append(name, key, source, custom, output, status); tbody.append(tr);
-      exportElements.set(event.id, { input, error, source, output, status });
+      exportElements.set(event.id, { input, error, source, output, status, statusText });
     }
   }
   function updateExport() {
     const rows = core.getExportRows(state.sounds, state.assignments, state.overrides, state.silentEvents);
-    const labels = { ready: 'Ready', unassigned: 'Unassigned', silent: 'Keep silent', missing: 'File unavailable', invalid: 'Invalid filename' };
+    const labels = { unassigned: 'Unassigned', silent: 'Keep silent', missing: 'File unavailable', invalid: 'Invalid filename' };
     for (const row of rows) {
       const nodes = exportElements.get(row.eventId);
       if (!nodes) continue;
@@ -1538,8 +1546,9 @@
       nodes.input.setAttribute('aria-invalid', String(row.status === 'invalid'));
       nodes.source.textContent = row.sourceName || '—';
       nodes.output.textContent = row.outputName || '—';
+      nodes.output.classList.toggle('output-name', Boolean(row.outputName));
       nodes.error.textContent = row.error;
-      nodes.status.textContent = labels[row.status];
+      nodes.statusText.data = labels[row.status] ?? '';
       nodes.status.className = `export-status export-status--${row.status}`;
     }
     const invalidCount = rows.filter(row => row.status === 'invalid' || row.status === 'missing').length;

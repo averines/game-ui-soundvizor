@@ -648,6 +648,37 @@ test('save-before-replace downloads the current project and opening a project re
   } finally { await clean.close(); }
 });
 
+test('Export table matches Events and uses an accent check for ready rows', async ({ page }) => {
+  await open(page);
+  const eventIds = rows => rows.evaluateAll(elements => elements.map(element => element.dataset.event));
+  const eventsOrder = await eventIds(page.locator('#slot-list .event-slot'));
+  await importAudio(page, [firstAudio]);
+  await assign(page, firstAudio.name, 'ui_start_click');
+  await slot(page, 'ui_start_hover').locator('.event-slot__silence').click();
+  await page.locator('[data-view="export"]').click();
+  expect(await eventIds(page.locator('#export-rows tr'))).toEqual(eventsOrder);
+
+  const ready = page.locator('#export-rows tr[data-event="ui_start_click"]');
+  const status = ready.locator('.export-status');
+  await expect(status.getByRole('img', { name: 'Ready', exact: true })).toBeVisible();
+  await expect(status).toHaveCSS('color', 'rgb(180, 201, 64)');
+  await expect(status).toHaveText('');
+  for (const id of ['ui_start_hover', 'ui_button_click']) {
+    const cells = page.locator(`#export-rows tr[data-event="${id}"] td`);
+    const source = cells.nth(2);
+    const output = cells.nth(4);
+    await expect(source).toHaveText('—');
+    await expect(output).toHaveText('—');
+    await expect(output).toHaveCSS('font-family', await source.evaluate(cell => getComputedStyle(cell).fontFamily));
+  }
+  const background = await ready.evaluate(row => getComputedStyle(row).backgroundColor);
+  await ready.hover();
+  await expect(ready).not.toHaveCSS('background-color', background);
+  await ready.getByRole('textbox').fill('invalid/name');
+  await expect(status).toHaveText('Invalid filename');
+  await expect(status.locator('svg')).toBeHidden();
+});
+
 test('bundle audio, CSV and versioned manifest describe one snapshot including explicit silence', async ({ page }) => {
   await open(page);
   await importAudio(page, [firstAudio]);
