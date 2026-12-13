@@ -34,8 +34,12 @@ SoundVizor gives you a ready-made game UI where you can hear sounds in context a
 | Connect a sound | Audition alternatives |
 | --- | --- |
 | ![A sound card being connected to the Go to main menu event](media/screenshots/02-connect-sound.png) | ![An audition candidate highlighted for the Start click event](media/screenshots/03-audition.png) |
-| **Game demo** | **Export** |
+| **Game audio settings** | **Export** |
 | ![Audio settings in the Game demo](media/screenshots/04-game-settings.png) | ![The export table with source files, output names, and download controls](media/screenshots/05-export.png) |
+
+### Gameplay
+
+![The Game demo with three revealed loot cards and the Claim reward button](media/screenshots/06-gameplay.png)
 
 ## Save your work
 
