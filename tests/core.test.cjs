@@ -16,7 +16,7 @@ test('catalog has 38 unique immutable events with shared menu and tabs and six b
   assert.equal(core.EVENTS.filter(event => event.group === 'Tabs').map(event => event.id).join(','), 'ui_tab_hover,ui_tab_select');
   assert.equal(core.EVENTS.find(event => event.id === 'ui_tab_hover').label, 'Tabs · hover');
   assert.equal(core.EVENTS.find(event => event.id === 'ui_tab_select').label, 'Tabs · select');
-  assert.equal(core.EVENTS.filter(event => event.group === 'Buttons').map(event => event.id).join(','), 'ui_button_hover,ui_button_click,ui_button_disabled_click,ui_button_attention,ui_back_click,ui_close_click');
+  assert.equal(core.EVENTS.filter(event => event.group === 'Buttons').map(event => event.id).join(','), 'ui_button_hover,ui_button_click,ui_button_disabled_click,ui_back_click,ui_close_click,ui_button_attention');
   assert.equal(core.EVENTS.some(event => event.id.startsWith('ui_action_')), false);
   assert.equal(core.EVENTS.filter(event => event.group === 'Main menu').map(event => `${event.id}:${event.label}`).join(','), 'ui_menu_hover:Menu · hover,ui_menu_click:Menu · click');
   assert.equal(core.EVENTS.some(event => /^ui_menu_(play|settings|exit)_/.test(event.id)), false);

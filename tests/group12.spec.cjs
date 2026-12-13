@@ -652,6 +652,8 @@ test('Export table matches Events and uses an accent check for ready rows', asyn
   await open(page);
   const eventIds = rows => rows.evaluateAll(elements => elements.map(element => element.dataset.event));
   const eventsOrder = await eventIds(page.locator('#slot-list .event-slot'));
+  const backIndex = eventsOrder.indexOf('ui_back_click');
+  expect(eventsOrder.slice(backIndex, backIndex + 3)).toEqual(['ui_back_click', 'ui_close_click', 'ui_button_attention']);
   await importAudio(page, [firstAudio]);
   await assign(page, firstAudio.name, 'ui_start_click');
   await slot(page, 'ui_start_hover').locator('.event-slot__silence').click();
