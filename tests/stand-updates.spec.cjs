@@ -261,7 +261,10 @@ test('start transition follows the start click and renamed stand controls remain
   await page.getByRole('switch', { name: 'Switch', exact: true }).uncheck();
   await expect(page.getByRole('button', { name: 'Dropdown Option 3', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Menu item / })).toHaveText(['Menu item 1', 'Menu item 2', 'Menu item 3']);
-  await expect(page.locator('.game-log')).toHaveText(['Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5', 'Item 6', 'Item 7', 'Item 8']);
+  await expect(page.locator('.game-log')).toHaveText([
+    'Expedition started', 'Checkpoint reached', 'Map updated', 'Supplies found',
+    'Camp established', 'Signal detected', 'Gate opened', 'Area surveyed'
+  ]);
   await expect(page.locator('.game-log > *')).toHaveCount(0);
   const info = page.getByRole('button', { name: 'Info', exact: true });
   await expect(info.locator('svg')).toHaveAttribute('aria-hidden', 'true');

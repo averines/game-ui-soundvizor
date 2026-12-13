@@ -12,6 +12,10 @@
     const heading = (title, entries = []) => `<div class="game-section-heading"><h3 class="game-heading">${title}</h3>${entries.length ? ports(entries) : ''}</div>`;
     const menu = [ ['play', 'Menu item 1'], ['settings', 'Menu item 2'], ['exit', 'Menu item 3'] ];
     const tabs = [['general', 'Tab 1'], ['audio', 'Tab 2'], ['controls', 'Tab 3']];
+    const logEntries = [
+      'Expedition started', 'Checkpoint reached', 'Map updated', 'Supplies found',
+      'Camp established', 'Signal detected', 'Gate opened', 'Area surveyed'
+    ];
     container.innerHTML = `<div class="game-stand">
       <section class="game-section game-start">
         ${heading('Boot screen', [['ui_start_hover', 'Hover'], ['ui_start_click', 'Click'], ['ui_start_transition', 'Go to main menu']])}
@@ -65,7 +69,9 @@
       </section>
       <section class="game-section">
         ${heading('Scrolling', [['ui_scroll_step', 'Scrolling'], ['ui_scroll_boundary', 'List boundary']])}
-        <div class="game-scroll" tabindex="0" role="region" aria-label="Expedition log: scroll the list">${Array.from({ length: 8 }, (_, index) => `<div class="game-log">Item ${index + 1}</div>`).join('')}</div>
+        <div class="game-scroll" tabindex="0" role="region" aria-label="Expedition log: scroll the list">
+          ${logEntries.map(entry => `<div class="game-log">${entry}</div>`).join('')}
+        </div>
       </section>
       <section class="game-section">
         ${heading('Drag &amp; Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']])}

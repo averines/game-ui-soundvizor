@@ -9,6 +9,7 @@
 - Match the order of exported events to the Export table.
 - Find the shared Focus Move sound under Navigation, just after Main menu in Events.
 - Display sound card filenames in regular weight.
+- Show expedition log entries in the Playground Scrolling demo.
 
 ## 1.1.0 - 2026-12-13
 
