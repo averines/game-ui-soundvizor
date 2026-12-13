@@ -15,8 +15,9 @@
 - Follow shared wire routes from sound cards to their branches beside Events.
 - Use dark, opaque wires by default and brighten connections from selected sound cards.
 - Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
-- Assign a Button attention sound and hover over Attention btn in Playground for an accent glow and repeating audio that stop when you move away.
-- Increase the spacing around the divider above Attention btn in Playground.
+- Assign a Button attention sound and hover over Attention button in Playground for an accent glow and repeating audio that stop when you move away.
+- Increase the spacing around the divider above Attention button in Playground.
+- Label the compact hold control Hold button.
 - List Button attention after Back and Close in Events and Export.
 - Claim the reward card in Game after its reveal. The button pulses and repeats the assigned Button attention sound until claimed.
 - Hide Game notifications after two seconds.

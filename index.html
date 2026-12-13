@@ -3133,7 +3133,7 @@ dialog h2{color:var(--text-strong)}
           <button type="button" class="game-button" data-action="back" data-hover="ui_button_hover">Back btn</button>
         </div>
         <div class="game-attention-row">
-          <button type="button" class="game-button game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention btn</button>
+          <button type="button" class="game-button game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention button</button>
           ${ports([['ui_button_attention', 'Attention']])}
           <p class="game-hint" id="${uid}-attention-hint">Hover to preview the repeating sound. In a game, it plays once when a button starts flashing to draw attention.</p>
         </div>
@@ -3141,7 +3141,7 @@ dialog h2{color:var(--text-strong)}
       <section class="game-section">
         ${heading('Hold', [['ui_hold_start', 'Start'], ['ui_hold_progress', 'Progress'], ['ui_hold_complete', 'Complete'], ['ui_hold_cancel', 'Cancel']])}
         <div class="game-control-row game-hold-row">
-          <button type="button" class="game-button game-hold" aria-describedby="${uid}-hold-hint"><span class="game-hold-label--full">Hold to confirm</span><span class="game-hold-label--short">Hold me</span></button>
+          <button type="button" class="game-button game-hold" aria-describedby="${uid}-hold-hint"><span class="game-hold-label--full">Hold to confirm</span><span class="game-hold-label--short">Hold button</span></button>
           <p class="game-hint" id="${uid}-hold-hint">Hold the button, Enter, or Space until the button fills</p>
         </div>
       </section>

@@ -740,7 +740,7 @@ test('Attention stops active Web Audio on pointer exit and when leaving Playgrou
   const sample = audio('attention.wav', 8);
   await importAudio(page, [sample]);
   await assign(page, sample.name, 'ui_button_attention');
-  const button = page.getByRole('button', { name: 'Attention btn', exact: true });
+  const button = page.getByRole('button', { name: 'Attention button', exact: true });
   const starts = () => page.evaluate(() => window.__group12Starts.length);
   const stops = () => page.evaluate(() => window.__attentionStops);
 
@@ -784,7 +784,7 @@ test('Attention, Focus Move, Hold and drag events play offline and survive proje
 
   const hold = page.getByRole('button', { name: 'Hold to confirm' });
   const item = page.getByRole('button', { name: 'Item', exact: true });
-  await page.getByRole('button', { name: 'Attention btn', exact: true }).hover();
+  await page.getByRole('button', { name: 'Attention button', exact: true }).hover();
   await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(1);
   await page.mouse.move(0, 0);
   await page.getByRole('button', { name: 'Menu item 1' }).press('ArrowDown');

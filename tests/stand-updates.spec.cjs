@@ -58,7 +58,7 @@ async function emulatedTouch(page) {
 test('Attention has its own row and previews only while hovered', async ({ page }) => {
   await page.clock.install();
   await mountStand(page);
-  const attention = page.getByRole('button', { name: 'Attention btn', exact: true });
+  const attention = page.getByRole('button', { name: 'Attention button', exact: true });
   const back = page.getByRole('button', { name: 'Back btn', exact: true });
   const row = page.locator('.game-attention-row');
   const port = row.getByRole('button', { name: 'Assign: Attention', exact: true });
@@ -119,7 +119,7 @@ test('Hold keeps its events on the heading row and its hint beside the button', 
   const events = heading.locator('.game-event');
   await expect(events.locator('span')).toHaveText(['Start', 'Progress', 'Complete', 'Cancel']);
   const hint = page.getByText('Hold the button, Enter, or Space until the button fills', { exact: true });
-  for (const [viewportWidth, panelWidth, label] of [[1500, 400, 'Hold to confirm'], [1280, 350, 'Hold me']]) {
+  for (const [viewportWidth, panelWidth, label, maxHintLines] of [[1500, 400, 'Hold to confirm', 1], [1280, 350, 'Hold button', 2]]) {
     await page.setViewportSize({ width: viewportWidth, height: 900 });
     await page.locator('main').evaluate((main, width) => { main.style.width = `${width}px`; }, panelWidth);
     const titleBox = await title.boundingBox();
@@ -139,7 +139,8 @@ test('Hold keeps its events on the heading row and its hint beside the button', 
     expect(hintBox.x).toBeGreaterThan(buttonBox.x + buttonBox.width);
     expect(hintBox.y + hintBox.height / 2).toBeCloseTo(buttonBox.y + buttonBox.height / 2, 0);
     expect(hintBox.x + hintBox.width).toBeCloseTo(rowBox.x + rowBox.width, 0);
-    expect(await hint.evaluate(el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1)).toBe(true);
+    const hintLineHeight = await hint.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+    expect(hintBox.height).toBeLessThanOrEqual(maxHintLines * hintLineHeight + 1);
   }
 });
 
