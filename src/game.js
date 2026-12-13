@@ -228,7 +228,8 @@
 
     listen(root, 'pointerover', event => {
       const target = event.target.closest('[data-play-hover]');
-      if (target && !target.contains(event.relatedTarget)) send(target.dataset.playHover);
+      // The outgoing screen can receive a pointer event after moving into the inert fade layer.
+      if (target && !target.closest('[inert]') && !target.contains(event.relatedTarget)) send(target.dataset.playHover);
     });
     listen(root, 'click', event => {
       if (!active) return;

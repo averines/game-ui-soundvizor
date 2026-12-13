@@ -40,6 +40,17 @@ function clickThroughBlack(button) {
   return frame;
 }
 
+test('clicking the start button does not replay hover during the transition', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await mountGame(page, { start: false });
+  const prompt = page.locator('[data-play-action="start"]');
+  await prompt.hover();
+  await prompt.click();
+  await expect(page.getByRole('button', { name: 'New game', exact: true })).toBeVisible();
+  await expect(page.locator('.play-content--outgoing')).toBeEmpty();
+  expect(await page.evaluate(() => events)).toEqual(['ui_start_hover', 'ui_start_click', 'ui_start_transition']);
+});
+
 test('game opens with a start screen, activates its shared events once and retains the screen across view changes', async ({ page }) => {
   await mountGame(page, { start: false });
   await expect(page.locator('.play-scene')).toHaveAttribute('data-screen', 'start');
