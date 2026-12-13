@@ -31,7 +31,11 @@
       <p class="play-message" role="status" aria-atomic="true"></p>
       <dialog class="play-dialog" id="${id}-credits" aria-labelledby="${id}-credits-title" aria-describedby="${id}-credits-description" closedby="any">
         <h2 class="play-title" id="${id}-credits-title">Credits</h2>
-        <p id="${id}-credits-description">Created by averines.</p>
+        <ul class="play-credits__list" id="${id}-credits-description">
+          <li>Captain Click — buttons</li>
+          <li>Bleep McBoop — sound effects</li>
+          <li>Professor Whoops — unintended features</li>
+        </ul>
         <form method="dialog" class="play-dialog-actions"><button class="play-button" data-play-hover="ui_button_hover" data-play-sound="ui_close_click" autofocus>Close</button></form>
       </dialog>
       <dialog class="play-dialog" id="${id}-confirm-menu" aria-labelledby="${id}-confirm-menu-title" aria-describedby="${id}-confirm-menu-description" closedby="any">

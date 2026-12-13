@@ -149,7 +149,9 @@ test('credits opens and dismisses a modal, deactivation is silent, and Exit retu
   const credits = page.getByRole('dialog', { name: 'Credits' });
   const close = credits.getByRole('button', { name: 'Close', exact: true });
   await trigger.press('Enter');
-  await expect(credits).toContainText('Created by averines.');
+  await expect(credits.getByRole('listitem')).toHaveText([
+    'Captain Click — buttons', 'Bleep McBoop — sound effects', 'Professor Whoops — unintended features'
+  ]);
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(credits).toBeHidden();

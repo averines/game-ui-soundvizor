@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- List the fictional crew in the Game Credits dialog.
 - Remove the decorative line above Game Settings.
 - Animate dialogs when they open and close, and dismiss them by clicking outside.
 - Keep the header at the same height when switching views and align segmented controls with the other buttons.

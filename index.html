@@ -798,6 +798,7 @@ dialog h2{color:var(--text-strong)}
 .play-dialog { inline-size: min(440px, calc(100dvw - 40px)); max-block-size: calc(100dvh - 40px); overflow: auto; padding: 32px; border: 1px solid var(--play-control); border-block-start: 3px solid var(--play-accent); border-radius: 0; color: var(--play-ink); background: var(--play-panel); box-shadow: 0 16px 60px #0008; }
 .play-dialog .play-title { font-size: 32px; }
 .play-dialog p { color: var(--play-muted); }
+.play-credits__list { display: grid; gap: 6px; margin: 16px 0 24px; padding-inline-start: 20px; color: var(--play-muted); font-size: 16px; }
 .play-dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 12px; }
 .play-dialog:modal { overscroll-behavior: contain; }
 .play-dialog::backdrop { background: #04080cc4; overflow: hidden; overscroll-behavior: contain; }
@@ -1731,7 +1732,11 @@ dialog h2{color:var(--text-strong)}
       <p class="play-message" role="status" aria-atomic="true"></p>
       <dialog class="play-dialog" id="${id}-credits" aria-labelledby="${id}-credits-title" aria-describedby="${id}-credits-description" closedby="any">
         <h2 class="play-title" id="${id}-credits-title">Credits</h2>
-        <p id="${id}-credits-description">Created by averines.</p>
+        <ul class="play-credits__list" id="${id}-credits-description">
+          <li>Captain Click — buttons</li>
+          <li>Bleep McBoop — sound effects</li>
+          <li>Professor Whoops — unintended features</li>
+        </ul>
         <form method="dialog" class="play-dialog-actions"><button class="play-button" data-play-hover="ui_button_hover" data-play-sound="ui_close_click" autofocus>Close</button></form>
       </dialog>
       <dialog class="play-dialog" id="${id}-confirm-menu" aria-labelledby="${id}-confirm-menu-title" aria-describedby="${id}-confirm-menu-description" closedby="any">
