@@ -262,3 +262,33 @@ test('Events wires share a long approach, split beside the panel, and keep sound
   expect((await source(page).nth(1).boundingBox()).y).toBeGreaterThan(before.y + 80);
   await expectTracks();
 });
+
+test('selecting sounds dims only other wires in Events and Playground', async ({ page }) => {
+  await page.goto(appUrl);
+  await page.locator('#try-sample').click();
+  await expect(page.locator('body')).toHaveAttribute('data-save-state', 'saved');
+
+  const hoverSound = page.getByRole('heading', { name: 'Sample hover.wav', exact: true });
+  const clickSound = page.getByRole('heading', { name: 'Sample click.wav', exact: true });
+  for (const [sound, id] of [[hoverSound, 'ui_start_hover'], [clickSound, 'ui_start_click']]) {
+    const card = page.locator('.sound-card').filter({ has: sound });
+    await card.locator('.port--output').press('Enter');
+    await listPort(page, id).press('Enter');
+  }
+  const listWire = id => page.locator('#wires > .wire-bundle').filter({ has: page.locator(`path[data-event="${id}"]`) });
+  const standWire = id => page.locator(`#wires > path[data-event="${id}"]`);
+  const hoverWires = [listWire('ui_start_hover'), standWire('ui_button_hover')];
+  const clickWires = [listWire('ui_start_click'), standWire('ui_button_click')];
+
+  await hoverSound.click();
+  for (const wire of hoverWires) await expect(wire).toHaveCSS('opacity', '1');
+  for (const wire of clickWires) await expect(wire).toHaveCSS('opacity', '0.26');
+
+  await clickSound.click({ modifiers: ['ControlOrMeta'] });
+  for (const wire of [...hoverWires, ...clickWires]) await expect(wire).toHaveCSS('opacity', '1');
+  await expect(standWire('ui_notification_success')).toHaveCSS('opacity', '0.26');
+
+  await page.locator('#sound-canvas').click();
+  for (const wire of [hoverWires[0], clickWires[0]]) await expect(wire).toHaveCSS('opacity', '0.68');
+  for (const wire of [hoverWires[1], clickWires[1]]) await expect(wire).toHaveCSS('opacity', '0.55');
+});

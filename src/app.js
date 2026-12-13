@@ -1426,6 +1426,7 @@
   function drawWires() {
     wireFrame = null;
     const svg = $('#wires');
+    svg.classList.toggle('has-selection', selectedSounds.size > 0);
     svg.replaceChildren();
     if (activeView !== 'stand') return;
     let standClip = null;
