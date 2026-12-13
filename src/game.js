@@ -18,7 +18,7 @@
     }
   }
 
-  function mountScanner(card, { send, canInteract, onComplete }) {
+  function mountScanner(card, { send, canInteract, setRevealed, onComplete }) {
     const scan = card.querySelector('.play-scan');
     const status = card.querySelector('.play-scan-status');
     const holdDuration = 1000;
@@ -41,7 +41,7 @@
       if (progress === 1 && !hold.complete) {
         hold.complete = true;
         stopCardMotion();
-        card.dataset.revealed = '';
+        setRevealed(true);
         status.textContent = '';
         send('ui_hold_complete');
         onComplete();
@@ -55,7 +55,7 @@
 
     function startHold(input) {
       hold = { ...input, start: performance.now(), passedThreshold: false, complete: false };
-      delete card.dataset.revealed;
+      setRevealed(false);
       card.dataset.scanning = '';
       status.textContent = 'Scanning…';
       send('ui_hold_start');
@@ -280,6 +280,7 @@
     const id = `sfx-play-${++instance}`;
     const abort = new AbortController();
     const { signal } = abort;
+    const revealedCards = new Set();
     const settings = {
       volume: 100, sensitivity: 65, subtitles: true, hints: true, quality: 'High',
       music: 70, ambience: 80, dialogue: 90, footsteps: true, spatialAudio: true,
@@ -429,6 +430,18 @@
     const check = (key, label, role = '') => `<label class="play-setting" for="${id}-${key}"><span>${label}</span><input id="${id}-${key}" type="checkbox" data-play-setting="${key}" ${role ? `role="${role}"` : ''} ${settings[key] ? 'checked' : ''}></label>`;
     const range = (key, label) => `<div class="play-setting play-setting--range"><div><label for="${id}-${key}">${label}</label><output for="${id}-${key}">${settings[key]}%</output></div><input id="${id}-${key}" type="range" min="0" max="100" value="${settings[key]}" style="--progress:${settings[key]}%" data-play-setting="${key}"></div>`;
 
+    function setCardRevealed(card, kind, revealed) {
+      if (revealed) {
+        revealedCards.add(kind);
+        card.dataset.revealed ??= '';
+      } else {
+        revealedCards.delete(kind);
+        delete card.dataset.revealed;
+      }
+    }
+
+    const revealedAttribute = kind => revealedCards.has(kind) ? ' data-revealed="restored"' : '';
+
     function render() {
       const previousScreen = root.dataset.screen;
       selectOpen = false;
@@ -464,16 +477,16 @@
               </header>
               <div class="play-world__cards">
                 <section class="play-cards" aria-label="Loot cards">
-                  <div class="play-cards__item" role="group" aria-label="Supply card">
+                  <div class="play-cards__item" role="group" aria-label="Supply card"${revealedAttribute('info')}>
                     ${cardArt('info')}
                     ${button('reveal-supply', 'Open')}
                   </div>
-                  <div class="play-cards__item play-cards__item--scanner" role="group" aria-label="Reward card">
+                  <div class="play-cards__item play-cards__item--scanner" role="group" aria-label="Reward card"${revealedAttribute('success')}>
                     ${cardArt('success')}
                     <button type="button" class="play-button play-scan">Hold to scan</button>
                     <p class="play-scan-status" aria-live="polite"></p>
                   </div>
-                  <div class="play-cards__item" role="group" aria-label="Quarantine card">
+                  <div class="play-cards__item" role="group" aria-label="Quarantine card"${revealedAttribute('warning')}>
                     ${cardArt('warning')}
                     ${button('reveal-quarantine', 'Open')}
                   </div>
@@ -491,8 +504,10 @@
             </aside>
           </section>`;
           content.querySelector('.play-world__notice').append(message);
-          scanner = mountScanner(content.querySelector('.play-cards__item--scanner'), {
+          const rewardCard = content.querySelector('.play-cards__item--scanner');
+          scanner = mountScanner(rewardCard, {
             send, canInteract: () => active && screen === 'playing' && !inventoryDialog.open,
+            setRevealed: revealed => setCardRevealed(rewardCard, 'success', revealed),
             onComplete: () => showNotification('success', 'Reward unlocked: one certified space potato.')
           });
         }
@@ -560,6 +575,7 @@
     }
 
     function loadNewGame() {
+      revealedCards.clear();
       inventory.reset();
       goTo('loading');
       const progress = content.querySelector('.play-loading__progress');
@@ -678,9 +694,12 @@
       }
       if (target.getAttribute('aria-disabled') === 'true') { send('ui_button_disabled_click'); return; }
       if (action === 'reveal-supply' || action === 'reveal-quarantine') {
-        target.closest('.play-cards__item').dataset.revealed = '';
-        if (action === 'reveal-supply') showNotification('info', 'Cargo manifest: one rock. Space sold separately.');
-        else showNotification('warning', 'Quarantine alert: the cargo is asking for Wi-Fi.');
+        const supply = action === 'reveal-supply';
+        const kind = supply ? 'info' : 'warning';
+        setCardRevealed(target.closest('.play-cards__item'), kind, true);
+        showNotification(kind, supply
+          ? 'Cargo manifest: one rock. Space sold separately.'
+          : 'Quarantine alert: the cargo is asking for Wi-Fi.');
         return;
       }
       if (['new', 'continue', 'settings', 'exit', 'resume', 'pause-settings', 'main-menu'].includes(action)) send('ui_menu_click');

@@ -838,7 +838,7 @@ dialog h2{color:var(--text-strong)}
 @media (prefers-reduced-motion: no-preference) {
   .play-cards__card { transition: scale 180ms ease-out; }
   .play-cards__faces { transition: transform 230ms ease-out; }
-  .play-cards__item[data-revealed] .play-cards__faces {
+  .play-cards__item[data-revealed=""] .play-cards__faces {
     transition: none;
     animation: play-card-flip 620ms both;
   }
@@ -850,6 +850,8 @@ dialog h2{color:var(--text-strong)}
   .play-cards__item--scanner[data-revealed] .play-cards__card {
     scale: var(--play-card-revealed-scale);
     transition: none;
+  }
+  .play-cards__item--scanner[data-revealed=""] .play-cards__card {
     animation: play-reward-reveal 780ms ease-out both;
   }
 
@@ -1296,6 +1298,7 @@ dialog h2{color:var(--text-strong)}
   const groups = [
     ['Start', [['ui_start_hover', 'Start · hover'], ['ui_start_click', 'Start · click'], ['ui_start_transition', 'Go to main menu']]],
     ['Buttons', [['ui_button_hover', 'Button · hover'], ['ui_button_click', 'Button · click'], ['ui_button_disabled_click', 'Button · disabled click'], ['ui_back_click', 'Back · click'], ['ui_close_click', 'Close · click']]],
+    ['Hold', [['ui_hold_start', 'Hold Start'], ['ui_hold_progress', 'Hold Progress'], ['ui_hold_complete', 'Hold Complete'], ['ui_hold_cancel', 'Hold Cancel']]],
     ['Main menu', [['ui_menu_hover', 'Menu · hover'], ['ui_menu_click', 'Menu · click']]],
     ['Dialog', [['ui_modal_open', 'Dialog · open'], ['ui_modal_close', 'Dialog · close']]],
     ['Tabs', [['ui_tab_hover', 'Tabs · hover'], ['ui_tab_select', 'Tabs · select']]],
@@ -1306,10 +1309,9 @@ dialog h2{color:var(--text-strong)}
       ['ui_slider_drag_start', 'Slider · start'], ['ui_slider_change', 'Slider · change'], ['ui_slider_drag_end', 'Slider · end']
     ]],
     ['Scrolling', [['ui_scroll_step', 'Scrolling · step'], ['ui_scroll_boundary', 'Scrolling · boundary']]],
+    ['Drag & Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']]],
     ['Notifications', [['ui_notification_info', 'Notification · info'], ['ui_notification_success', 'Notification · success'], ['ui_notification_warning', 'Notification · warning']]],
-    ['Focus', [['ui_focus_move', 'Focus Move']]],
-    ['Hold', [['ui_hold_start', 'Hold Start'], ['ui_hold_progress', 'Hold Progress'], ['ui_hold_complete', 'Hold Complete'], ['ui_hold_cancel', 'Hold Cancel']]],
-    ['Drag & Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']]]
+    ['Focus', [['ui_focus_move', 'Focus Move']]]
   ];
   const EVENTS = Object.freeze(groups.flatMap(([group, definitions]) => definitions.map(([id, label]) => Object.freeze({ id, label, group }))));
 
@@ -2098,7 +2100,7 @@ dialog h2{color:var(--text-strong)}
     }
   }
 
-  function mountScanner(card, { send, canInteract, onComplete }) {
+  function mountScanner(card, { send, canInteract, setRevealed, onComplete }) {
     const scan = card.querySelector('.play-scan');
     const status = card.querySelector('.play-scan-status');
     const holdDuration = 1000;
@@ -2121,7 +2123,7 @@ dialog h2{color:var(--text-strong)}
       if (progress === 1 && !hold.complete) {
         hold.complete = true;
         stopCardMotion();
-        card.dataset.revealed = '';
+        setRevealed(true);
         status.textContent = '';
         send('ui_hold_complete');
         onComplete();
@@ -2135,7 +2137,7 @@ dialog h2{color:var(--text-strong)}
 
     function startHold(input) {
       hold = { ...input, start: performance.now(), passedThreshold: false, complete: false };
-      delete card.dataset.revealed;
+      setRevealed(false);
       card.dataset.scanning = '';
       status.textContent = 'Scanning…';
       send('ui_hold_start');
@@ -2360,6 +2362,7 @@ dialog h2{color:var(--text-strong)}
     const id = `sfx-play-${++instance}`;
     const abort = new AbortController();
     const { signal } = abort;
+    const revealedCards = new Set();
     const settings = {
       volume: 100, sensitivity: 65, subtitles: true, hints: true, quality: 'High',
       music: 70, ambience: 80, dialogue: 90, footsteps: true, spatialAudio: true,
@@ -2509,6 +2512,18 @@ dialog h2{color:var(--text-strong)}
     const check = (key, label, role = '') => `<label class="play-setting" for="${id}-${key}"><span>${label}</span><input id="${id}-${key}" type="checkbox" data-play-setting="${key}" ${role ? `role="${role}"` : ''} ${settings[key] ? 'checked' : ''}></label>`;
     const range = (key, label) => `<div class="play-setting play-setting--range"><div><label for="${id}-${key}">${label}</label><output for="${id}-${key}">${settings[key]}%</output></div><input id="${id}-${key}" type="range" min="0" max="100" value="${settings[key]}" style="--progress:${settings[key]}%" data-play-setting="${key}"></div>`;
 
+    function setCardRevealed(card, kind, revealed) {
+      if (revealed) {
+        revealedCards.add(kind);
+        card.dataset.revealed ??= '';
+      } else {
+        revealedCards.delete(kind);
+        delete card.dataset.revealed;
+      }
+    }
+
+    const revealedAttribute = kind => revealedCards.has(kind) ? ' data-revealed="restored"' : '';
+
     function render() {
       const previousScreen = root.dataset.screen;
       selectOpen = false;
@@ -2544,16 +2559,16 @@ dialog h2{color:var(--text-strong)}
               </header>
               <div class="play-world__cards">
                 <section class="play-cards" aria-label="Loot cards">
-                  <div class="play-cards__item" role="group" aria-label="Supply card">
+                  <div class="play-cards__item" role="group" aria-label="Supply card"${revealedAttribute('info')}>
                     ${cardArt('info')}
                     ${button('reveal-supply', 'Open')}
                   </div>
-                  <div class="play-cards__item play-cards__item--scanner" role="group" aria-label="Reward card">
+                  <div class="play-cards__item play-cards__item--scanner" role="group" aria-label="Reward card"${revealedAttribute('success')}>
                     ${cardArt('success')}
                     <button type="button" class="play-button play-scan">Hold to scan</button>
                     <p class="play-scan-status" aria-live="polite"></p>
                   </div>
-                  <div class="play-cards__item" role="group" aria-label="Quarantine card">
+                  <div class="play-cards__item" role="group" aria-label="Quarantine card"${revealedAttribute('warning')}>
                     ${cardArt('warning')}
                     ${button('reveal-quarantine', 'Open')}
                   </div>
@@ -2571,8 +2586,10 @@ dialog h2{color:var(--text-strong)}
             </aside>
           </section>`;
           content.querySelector('.play-world__notice').append(message);
-          scanner = mountScanner(content.querySelector('.play-cards__item--scanner'), {
+          const rewardCard = content.querySelector('.play-cards__item--scanner');
+          scanner = mountScanner(rewardCard, {
             send, canInteract: () => active && screen === 'playing' && !inventoryDialog.open,
+            setRevealed: revealed => setCardRevealed(rewardCard, 'success', revealed),
             onComplete: () => showNotification('success', 'Reward unlocked: one certified space potato.')
           });
         }
@@ -2640,6 +2657,7 @@ dialog h2{color:var(--text-strong)}
     }
 
     function loadNewGame() {
+      revealedCards.clear();
       inventory.reset();
       goTo('loading');
       const progress = content.querySelector('.play-loading__progress');
@@ -2758,9 +2776,12 @@ dialog h2{color:var(--text-strong)}
       }
       if (target.getAttribute('aria-disabled') === 'true') { send('ui_button_disabled_click'); return; }
       if (action === 'reveal-supply' || action === 'reveal-quarantine') {
-        target.closest('.play-cards__item').dataset.revealed = '';
-        if (action === 'reveal-supply') showNotification('info', 'Cargo manifest: one rock. Space sold separately.');
-        else showNotification('warning', 'Quarantine alert: the cargo is asking for Wi-Fi.');
+        const supply = action === 'reveal-supply';
+        const kind = supply ? 'info' : 'warning';
+        setCardRevealed(target.closest('.play-cards__item'), kind, true);
+        showNotification(kind, supply
+          ? 'Cargo manifest: one rock. Space sold separately.'
+          : 'Quarantine alert: the cargo is asking for Wi-Fi.');
         return;
       }
       if (['new', 'continue', 'settings', 'exit', 'resume', 'pause-settings', 'main-menu'].includes(action)) send('ui_menu_click');
@@ -3336,13 +3357,13 @@ dialog h2{color:var(--text-strong)}
       delete dragArea.dataset.dragging;
       item.style.removeProperty('translate');
       if (pointerId !== undefined && item.hasPointerCapture(pointerId)) item.releasePointerCapture(pointerId);
-      if (!slot || (slot.dataset.drop === 'start' && slot === item.parentElement)) {
+      if (!slot || slot === item.parentElement) {
         dropStatus.textContent = 'Drag canceled.';
       } else if (slot.dataset.drop === 'invalid') {
         dropStatus.textContent = 'This slot does not accept the item.';
         send('ui_drop_invalid');
       } else {
-        if (item.parentElement !== slot) slot.append(item);
+        slot.append(item);
         dropStatus.textContent = slot.dataset.drop === 'start' ? 'Item returned to Slot 1.' : 'Item placed.';
         send('ui_drop_valid');
       }
@@ -3957,14 +3978,8 @@ dialog h2{color:var(--text-strong)}
   }
   function renderSlots() {
     const list = $('#slot-list');
-    const groupsToMove = [['Hold', 'Buttons'], ['Drag & Drop', 'Scrolling']];
-    const events = core.EVENTS.filter(event => !groupsToMove.some(([group]) => event.group === group));
-    for (const [group, afterGroup] of groupsToMove) {
-      const position = events.findLastIndex(event => event.group === afterGroup) + 1;
-      events.splice(position, 0, ...core.EVENTS.filter(event => event.group === group));
-    }
     let group = '';
-    for (const event of events) {
+    for (const event of core.EVENTS) {
       if (event.group !== group) {
         group = event.group;
         list.append(element('h3', 'slot-group-title', group));
@@ -5136,9 +5151,7 @@ dialog h2{color:var(--text-strong)}
 
   function renderExport() {
     const tbody = $('#export-rows');
-    const eventsById = new Map(core.EVENTS.map(event => [event.id, event]));
-    for (const id of slotElements.keys()) {
-      const event = eventsById.get(id);
+    for (const event of core.EVENTS) {
       const tr = element('tr'); tr.dataset.event = event.id;
       const name = element('td', '', event.label);
       const key = element('td', 'export-event-key', event.id);

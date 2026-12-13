@@ -173,6 +173,9 @@ for (const input of ['keyboard', 'mouse', 'touch']) {
       await expect(status).toHaveText('Drag canceled.');
       await dragTo(valid);
       await expect(valid.getByRole('button', { name: 'Item' })).toBeVisible();
+      await dragTo(valid);
+      await expect(valid.getByRole('button', { name: 'Item' })).toBeVisible();
+      await expect(status).toHaveText('Drag canceled.');
       await dragTo(page.getByRole('heading', { name: 'Drag & Drop', exact: true }));
       await expect(valid.getByRole('button', { name: 'Item' })).toBeVisible();
       await expect(status).toHaveText('Drag canceled.');
@@ -182,6 +185,7 @@ for (const input of ['keyboard', 'mouse', 'touch']) {
         'ui_drag_start', 'ui_drop_valid',
         'ui_drag_start',
         'ui_drag_start', 'ui_drop_valid',
+        'ui_drag_start',
         'ui_drag_start'
       ]);
     });

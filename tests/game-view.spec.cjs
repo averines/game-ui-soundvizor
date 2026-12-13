@@ -119,6 +119,43 @@ async function enterWorld(page, width) {
   await page.evaluate(() => { events.length = 0; });
 }
 
+test('revealed cards survive settings and Continue and reset in a new game', async ({ page }) => {
+  await enterWorld(page);
+  const cards = page.getByRole('region', { name: 'Loot cards' });
+  const revealed = cards.locator('[data-revealed]');
+  for (const name of ['Supply card', 'Quarantine card']) {
+    await cards.getByRole('group', { name }).getByRole('button', { name: 'Open' }).press('Enter');
+  }
+  await cards.getByRole('button', { name: 'Hold to scan' }).focus();
+  await page.keyboard.down('Space');
+  await page.clock.runFor(1100);
+  await page.keyboard.up('Space');
+  await expect(revealed).toHaveCount(3);
+  await page.evaluate(() => { events.length = 0; });
+
+  const resume = page.getByRole('button', { name: 'Resume game' });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await resume.press('Enter');
+  await expect(revealed).toHaveCount(3);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Main menu', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Return to menu', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Continue', exact: true }).press('Enter');
+  await expect(revealed).toHaveCount(3);
+  expect(await page.evaluate(() => events.filter(id => id.startsWith('ui_notification_')))).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Main menu', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Return to menu', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'New game', exact: true }).press('Enter');
+  await page.clock.runFor(1800);
+  await expect(cards).toBeVisible();
+  await expect(revealed).toHaveCount(0);
+});
+
 async function center(locator) {
   const { x, y, width, height } = await locator.boundingBox();
   return { x: x + width / 2, y: y + height / 2 };

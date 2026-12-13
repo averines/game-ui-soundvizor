@@ -384,13 +384,13 @@
       delete dragArea.dataset.dragging;
       item.style.removeProperty('translate');
       if (pointerId !== undefined && item.hasPointerCapture(pointerId)) item.releasePointerCapture(pointerId);
-      if (!slot || (slot.dataset.drop === 'start' && slot === item.parentElement)) {
+      if (!slot || slot === item.parentElement) {
         dropStatus.textContent = 'Drag canceled.';
       } else if (slot.dataset.drop === 'invalid') {
         dropStatus.textContent = 'This slot does not accept the item.';
         send('ui_drop_invalid');
       } else {
-        if (item.parentElement !== slot) slot.append(item);
+        slot.append(item);
         dropStatus.textContent = slot.dataset.drop === 'start' ? 'Item returned to Slot 1.' : 'Item placed.';
         send('ui_drop_valid');
       }

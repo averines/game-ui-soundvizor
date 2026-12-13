@@ -290,7 +290,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .play-cards__card { transition: scale 180ms ease-out; }
   .play-cards__faces { transition: transform 230ms ease-out; }
-  .play-cards__item[data-revealed] .play-cards__faces {
+  .play-cards__item[data-revealed=""] .play-cards__faces {
     transition: none;
     animation: play-card-flip 620ms both;
   }
@@ -302,6 +302,8 @@
   .play-cards__item--scanner[data-revealed] .play-cards__card {
     scale: var(--play-card-revealed-scale);
     transition: none;
+  }
+  .play-cards__item--scanner[data-revealed=""] .play-cards__card {
     animation: play-reward-reveal 780ms ease-out both;
   }
 

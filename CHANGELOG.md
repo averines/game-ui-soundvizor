@@ -4,6 +4,9 @@
 
 - Use the workspace font stacks throughout Game and Playground.
 - Keep the error border visible when hovering an invalid export filename.
+- Keep Game cards revealed when returning from Settings or choosing Continue.
+- Cancel Playground drops onto the item's current slot.
+- Match the order of exported events to the Export table.
 
 ## 1.1.0 - 2026-12-13
 

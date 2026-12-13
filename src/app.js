@@ -331,14 +331,8 @@
   }
   function renderSlots() {
     const list = $('#slot-list');
-    const groupsToMove = [['Hold', 'Buttons'], ['Drag & Drop', 'Scrolling']];
-    const events = core.EVENTS.filter(event => !groupsToMove.some(([group]) => event.group === group));
-    for (const [group, afterGroup] of groupsToMove) {
-      const position = events.findLastIndex(event => event.group === afterGroup) + 1;
-      events.splice(position, 0, ...core.EVENTS.filter(event => event.group === group));
-    }
     let group = '';
-    for (const event of events) {
+    for (const event of core.EVENTS) {
       if (event.group !== group) {
         group = event.group;
         list.append(element('h3', 'slot-group-title', group));
@@ -1510,9 +1504,7 @@
 
   function renderExport() {
     const tbody = $('#export-rows');
-    const eventsById = new Map(core.EVENTS.map(event => [event.id, event]));
-    for (const id of slotElements.keys()) {
-      const event = eventsById.get(id);
+    for (const event of core.EVENTS) {
       const tr = element('tr'); tr.dataset.event = event.id;
       const name = element('td', '', event.label);
       const key = element('td', 'export-event-key', event.id);

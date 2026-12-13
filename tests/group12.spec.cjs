@@ -704,6 +704,13 @@ test('bundle audio, CSV and versioned manifest describe one snapshot including e
     else expect(['silent', 'unassigned']).toContain(event.status);
   }
   const csv = entries.get('assignments.csv').toString('utf8');
+  const exportOrder = await page.locator('#export-rows tr').evaluateAll(rows => rows.map(row => row.dataset.event));
+  const standaloneCsv = await download(page, page.locator('#export-csv'), 'csv');
+  for (const table of [standaloneCsv.toString('utf8'), csv]) {
+    const eventIds = table.trimEnd().split(/\r?\n/).slice(1).map(row => row.split(',')[0].slice(1, -1));
+    expect(eventIds).toEqual(exportOrder);
+  }
+  expect(manifest.events.map(event => event.eventId)).toEqual(exportOrder);
   expect(csv).toContain('"ui_start_click"');
   expect(csv).toContain('"custom-start.wav"');
   expect(csv.split(/\r?\n/).find(line => line.includes('"ui_tab_select"'))).toContain('"silent"');
