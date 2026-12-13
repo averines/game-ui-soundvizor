@@ -387,8 +387,8 @@ dialog h2{color:var(--text-strong)}
 .game-button:active, .game-button.game-feedback { background: var(--accent-bg); border-color: var(--game-accent); }
 .game-button.game-primary { color: var(--on-accent); background: var(--game-accent); border-color: var(--game-accent); }
 .game-button.game-primary:hover { background: var(--accent-hover); }
-.game-button.game-button--neutral { color: var(--bg); background: #b5b5bf; border-color: transparent; }
-.game-button.game-button--neutral:hover { background: #c7c7cf; }
+.game-button.game-button--neutral { color: var(--bg); background: var(--muted); border-color: transparent; }
+.game-button.game-button--neutral:hover { background: #a6a6b0; }
 .game-button.game-button--neutral:is(:active, .game-feedback) { background: var(--text); border-color: transparent; }
 .game-events { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 11px; }
 .game-event { display: inline-flex; align-items: center; gap: 5px; color: var(--game-muted); font-size: var(--fs-xxs); white-space: nowrap; cursor: context-menu; border-radius: var(--radius-sm); }
@@ -420,7 +420,6 @@ dialog h2{color:var(--text-strong)}
 .game-button.game-hold {
   --hold-progress: 0%;
   flex: none;
-  color: var(--text-strong);
   background-image: linear-gradient(to right, color-mix(in srgb, var(--game-accent) 32%, var(--game-surface)) var(--hold-progress), transparent var(--hold-progress));
 }
 .game-hold-label--short { display: none; }

@@ -18,6 +18,7 @@
 - Assign a Button attention sound and hover over Attention button in Playground for an accent glow and repeating audio that stop when you move away.
 - Increase the spacing around the divider above Attention button in Playground.
 - Label the compact hold control Hold button.
+- Match the Hold label to other Playground button text and darken the Just btn fill.
 - List Button attention after Back and Close in Events and Export.
 - Claim the reward card in Game after its reveal. The button pulses and repeats the assigned Button attention sound until claimed.
 - Hide Game notifications after two seconds.
