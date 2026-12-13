@@ -9,7 +9,8 @@
 - Match the order of exported events to the Export table.
 - Find the shared Focus Move sound under Navigation, just after Main menu in Events.
 - Display sound card filenames in regular weight.
-- Show expedition log entries in the Playground Scrolling demo.
+- Use plain sample text in the Playground Scrolling demo.
+- Show a square sword tile and mark the invalid slot with a cross in Drag & Drop.
 - Open event context menus from Events and Playground to disconnect a sound or keep the event silent.
 - Follow shared wire routes from sound cards to their branches beside Events.
 

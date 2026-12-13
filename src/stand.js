@@ -12,10 +12,6 @@
     const heading = (title, entries = []) => `<div class="game-section-heading"><h3 class="game-heading">${title}</h3>${entries.length ? ports(entries) : ''}</div>`;
     const menu = [ ['play', 'Menu item 1'], ['settings', 'Menu item 2'], ['exit', 'Menu item 3'] ];
     const tabs = [['general', 'Tab 1'], ['audio', 'Tab 2'], ['controls', 'Tab 3']];
-    const logEntries = [
-      'Expedition started', 'Checkpoint reached', 'Map updated', 'Supplies found',
-      'Camp established', 'Signal detected', 'Gate opened', 'Area surveyed'
-    ];
     container.innerHTML = `<div class="game-stand">
       <section class="game-section game-start">
         ${heading('Boot screen', [['ui_start_hover', 'Hover'], ['ui_start_click', 'Click'], ['ui_start_transition', 'Go to main menu']])}
@@ -68,15 +64,17 @@
         </div>
       </section>
       <section class="game-section">
-        ${heading('Scrolling', [['ui_scroll_step', 'Scrolling'], ['ui_scroll_boundary', 'List boundary']])}
-        <div class="game-scroll" tabindex="0" role="region" aria-label="Expedition log: scroll the list">
-          ${logEntries.map(entry => `<div class="game-log">${entry}</div>`).join('')}
+        ${heading('Scrolling', [['ui_scroll_step', 'Scrolling'], ['ui_scroll_boundary', 'Scroll boundary']])}
+        <div class="game-scroll" tabindex="0" role="region" aria-label="Scrolling sample text">
+          <p>This is sample text for testing scrolling. Use the mouse wheel, swipe on a touch screen, or use the arrow keys while the text area has focus. You can scroll slowly or quickly and pause anywhere along the way.</p>
+          <p>If sounds are assigned, you can hear one while the text moves and another when it reaches the top or bottom. Try moving a little at a time, then scroll farther in one go. You can stop and change direction at any point.</p>
+          <p>These extra lines give you room to try a few different scrolling speeds. Once you reach the bottom, return to the beginning and repeat the same motions to compare the sounds.</p>
         </div>
       </section>
       <section class="game-section">
         ${heading('Drag &amp; Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']])}
         <div class="game-drag">
-          <div class="game-drop-slot" data-drop="start"><button type="button" class="game-drop-target" tabindex="-1">Slot 1</button><button type="button" class="game-button game-drag-item" aria-describedby="${uid}-drag-hint">${SFXIcons.markup('sword')} Item</button></div>
+          <div class="game-drop-slot" data-drop="start"><button type="button" class="game-drop-target" tabindex="-1">Slot 1</button><button type="button" class="game-button game-drag-item" aria-label="Item" aria-describedby="${uid}-drag-hint">${SFXIcons.markup('sword')}</button></div>
           <div class="game-drop-slot" data-drop="valid"><button type="button" class="game-drop-target" tabindex="-1">Slot 2</button></div>
           <div class="game-drop-slot" data-drop="invalid"><button type="button" class="game-drop-target" tabindex="-1">Wrong slot</button></div>
         </div>

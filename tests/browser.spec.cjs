@@ -434,10 +434,11 @@ test('every stand control emits its assigned event through real Web Audio', asyn
   await action('ui_slider_change', () => page.mouse.move(sliderBox.x + sliderBox.width * 0.9, sliderBox.y + sliderBox.height / 2, { steps: 8 }));
   await action('ui_slider_drag_end', () => page.mouse.up());
 
-  const log = page.getByRole('region', { name: 'Expedition log: scroll the list' });
-  await log.scrollIntoViewIfNeeded();
-  await log.focus();
+  const scrollingText = page.getByRole('region', { name: 'Scrolling sample text' });
+  await scrollingText.scrollIntoViewIfNeeded();
+  await scrollingText.focus();
   await action('ui_scroll_step', () => page.keyboard.press('ArrowDown'));
+  await expect(scrollingText).toBeFocused();
   await action('ui_scroll_boundary', () => page.keyboard.press('End'));
   await action('ui_button_hover', () => page.getByRole('button', { name: 'Just btn', exact: true }).hover());
   await action('ui_button_click', () => page.getByRole('button', { name: 'Just btn', exact: true }).click());

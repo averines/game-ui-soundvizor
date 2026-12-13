@@ -198,7 +198,17 @@ test('keyboard drag guards Enter repeat, sounds actual slot changes and restores
   const valid = page.getByRole('button', { name: 'Slot 2', exact: true });
   const invalid = page.getByRole('button', { name: 'Wrong slot' });
   const origin = page.locator('[data-drop="start"]');
+  await expect(item).toHaveText('');
+  await expect(item).toHaveCSS('width', '56px');
+  await expect(item).toHaveCSS('height', '56px');
   await expect(item.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  const marker = await page.locator('[data-drop="invalid"]').evaluate(slot =>
+    ['::before', '::after'].map(pseudo => {
+      const style = getComputedStyle(slot, pseudo);
+      return [style.rotate, style.borderBlockStartWidth];
+    })
+  );
+  expect(marker).toEqual([['45deg', '1px'], ['-45deg', '1px']]);
   await item.focus();
   await page.keyboard.down('Enter');
   await page.keyboard.down('Enter');
@@ -261,11 +271,10 @@ test('start transition follows the start click and renamed stand controls remain
   await page.getByRole('switch', { name: 'Switch', exact: true }).uncheck();
   await expect(page.getByRole('button', { name: 'Dropdown Option 3', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Menu item / })).toHaveText(['Menu item 1', 'Menu item 2', 'Menu item 3']);
-  await expect(page.locator('.game-log')).toHaveText([
-    'Expedition started', 'Checkpoint reached', 'Map updated', 'Supplies found',
-    'Camp established', 'Signal detected', 'Gate opened', 'Area surveyed'
-  ]);
-  await expect(page.locator('.game-log > *')).toHaveCount(0);
+  const scrollingText = page.getByRole('region', { name: 'Scrolling sample text' });
+  await expect(scrollingText.getByRole('paragraph')).toHaveCount(3);
+  await expect(scrollingText).toContainText('This is sample text for testing scrolling.');
+  await expect(scrollingText.locator('[tabindex], button, a')).toHaveCount(0);
   const info = page.getByRole('button', { name: 'Info', exact: true });
   await expect(info.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(info.locator('svg')).toHaveAttribute('viewBox', '0 0 16 16');
