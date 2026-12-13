@@ -199,16 +199,17 @@ test('keyboard drag guards Enter repeat, sounds actual slot changes and restores
   const invalid = page.getByRole('button', { name: 'Wrong slot' });
   const origin = page.locator('[data-drop="start"]');
   await expect(item).toHaveText('');
-  await expect(item).toHaveCSS('width', '56px');
-  await expect(item).toHaveCSS('height', '56px');
+  await expect(item).toHaveCSS('width', '50px');
+  await expect(item).toHaveCSS('height', '50px');
   await expect(item.locator('svg')).toHaveAttribute('aria-hidden', 'true');
-  const marker = await page.locator('[data-drop="invalid"]').evaluate(slot =>
-    ['::before', '::after'].map(pseudo => {
+  const marker = await page.locator('[data-drop="invalid"]').evaluate(slot => {
+    const slotBorder = getComputedStyle(slot).borderBlockStartColor;
+    return ['::before', '::after'].map(pseudo => {
       const style = getComputedStyle(slot, pseudo);
-      return [style.rotate, style.borderBlockStartWidth];
-    })
-  );
-  expect(marker).toEqual([['45deg', '1px'], ['-45deg', '1px']]);
+      return [style.rotate, style.borderBlockStartWidth, style.borderBlockStartColor === slotBorder];
+    });
+  });
+  expect(marker).toEqual([['45deg', '1px', true], ['-45deg', '1px', true]]);
   await item.focus();
   await page.keyboard.down('Enter');
   await page.keyboard.down('Enter');
