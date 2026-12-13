@@ -2,26 +2,7 @@
 
 ## [Unreleased]
 
-- Use the workspace font stacks throughout Game and Playground.
-- Keep the error border visible when hovering an invalid export filename.
-- Keep Game cards revealed when returning from Settings or choosing Continue.
-- Cancel Playground drops onto the item's current slot.
-- Match the order of exported events to the Export table.
-- Find the shared Focus Move sound under Navigation, just after Main menu in Events.
-- Display sound card filenames in regular weight.
-- Use larger, muted sample text in the Playground Scrolling demo.
-- Show a 40 px square sword tile and mark the invalid slot with a muted cross in Drag & Drop.
-- Open event context menus from Events and Playground to disconnect a sound or keep the event silent.
-- Follow shared wire routes from sound cards to their branches beside Events.
-- Use dark, opaque wires by default and brighten connections from selected sound cards.
-- Dim cards and their wires during search and filtering, and hide wires under cards.
-- Assign a Button attention sound and hover over Attention button in Playground for an accent glow and repeating audio that stop when you move away.
-- Increase the spacing around the divider above Attention button in Playground.
-- Label the compact hold control Hold button.
-- Match the Hold label to other Playground button text and darken the Just btn fill.
-- List Button attention after Back and Close in Events and Export.
-- Claim the reward card in Game after its reveal. The button pulses and repeats the assigned Button attention sound until claimed.
-- Hide Game notifications after two seconds.
+- Add the Attention sound event for buttons that draw the player's attention.
 
 ## 1.1.0 - 2026-12-13
 
