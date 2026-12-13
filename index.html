@@ -4589,19 +4589,21 @@ dialog h2{color:var(--text-strong)}
   }
   function openAssignmentMenu(target, x, y) {
     const card = target.closest('.sound-card');
-    const gameEvent = target.closest('.game-event');
-    const eventId = gameEvent?.querySelector('.port--input[data-event]')?.dataset.event;
+    const eventPort = target.closest('.event-slot, .game-event')?.querySelector('.port--input[data-event]');
+    const eventId = eventPort?.dataset.event;
     if (!card && !eventId) return false;
     if (gesture) finishGesture({ pointerId: gesture.pointerId }, true);
     cancelWire();
     assignmentContext = card ? { soundId: card.dataset.soundId } : { eventId };
-    contextOpener = card?.querySelector('.sound-card__header') || gameEvent.querySelector('.port--input');
-    disconnectItem.textContent = card ? 'Disconnect from all events' : 'Disconnect all sounds';
-    disconnectItem.disabled = card
-      ? !Object.values(state.assignments).includes(assignmentContext.soundId)
-      : !state.assignments[eventId];
+    contextOpener = card?.querySelector('.sound-card__header') || eventPort;
+    disconnectItem.textContent = card ? 'Disconnect from all events' : 'Disconnect sound';
+    const hasAssignment = card
+      ? Object.values(state.assignments).includes(assignmentContext.soundId)
+      : Boolean(state.assignments[eventId]);
+    const busy = workspaceBusy();
+    disconnectItem.disabled = busy || !hasAssignment;
     silenceItem.hidden = !!card;
-    silenceItem.disabled = workspaceBusy();
+    silenceItem.disabled = busy;
     silenceItem.setAttribute('aria-checked', String(!card && state.silentEvents.includes(eventId)));
     assignmentMenu.hidden = false;
     assignmentAnchor.style.left = `${x}px`;
@@ -4616,7 +4618,7 @@ dialog h2{color:var(--text-strong)}
     return true;
   }
   disconnectItem.addEventListener('click', () => {
-    if (!assignmentContext || disconnectItem.disabled) return;
+    if (!assignmentContext || disconnectItem.disabled || workspaceBusy()) return;
     const { soundId, eventId } = assignmentContext;
     const eventIds = soundId
       ? Object.keys(state.assignments).filter(id => state.assignments[id] === soundId)

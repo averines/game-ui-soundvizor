@@ -151,10 +151,10 @@ test('stand context menu clears only that event and supports Escape, outside dis
   await connect(page, 'first.wav', 'ui_start_click');
   await connect(page, 'first.wav', 'ui_start_hover');
   const target = standEvent(page, 'ui_start_click');
-  const disconnect = menuItem(page, 'Disconnect all sounds');
+  const disconnect = menuItem(page, 'Disconnect sound');
   await target.locator('span').click({ button: 'right' });
   await expect(disconnect).toBeEnabled();
-  await expectMenuSemantics(page, 'Disconnect all sounds');
+  await expectMenuSemantics(page, 'Disconnect sound');
   await page.keyboard.press('Escape');
   await expect(target.locator('.port')).toBeFocused();
   await expect(slot(page, 'ui_start_click')).toContainText('first.wav');
@@ -179,6 +179,46 @@ test('stand context menu clears only that event and supports Escape, outside dis
   await page.locator('.brand').hover();
   await page.locator('.game-start-button').hover();
   await expect.poll(() => page.evaluate(() => window.__sfxEvents)).toEqual(['ui_start_hover']);
+});
+
+test('Events row context menu disconnects one sound and persists intentional silence', async ({ page }) => {
+  await connect(page, 'first.wav', 'ui_start_click');
+  await connect(page, 'first.wav', 'ui_start_hover');
+  const row = slot(page, 'ui_start_click');
+  const port = row.locator('.port--input');
+  const stand = standEvent(page, 'ui_start_click');
+  const disconnect = menuItem(page, 'Disconnect sound');
+  const silence = menu(page).getByRole('menuitemcheckbox', { name: 'Keep silent' });
+
+  await row.locator('.event-slot__label').click({ button: 'right' });
+  await expect(disconnect).toBeEnabled();
+  await expect(silence).toHaveAttribute('aria-checked', 'false');
+  await disconnect.click();
+  await expect(menu(page)).toBeHidden();
+  await expect(port).toBeFocused();
+  await expect(row).toContainText('Unassigned');
+  await expect(stand.locator('.port')).not.toHaveClass(/is-connected/);
+  await expect(slot(page, 'ui_start_hover')).toContainText('first.wav');
+
+  await page.keyboard.press('Shift+F10');
+  await expect(disconnect).toBeDisabled();
+  await expect(silence).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(row).toHaveClass(/is-silent/);
+  await expect(stand).toHaveClass(/is-silent/);
+  await expect(port).toBeFocused();
+  expect(await page.evaluate(() => window.__sfxEvents)).toEqual([]);
+  await expect(page.locator('body')).toHaveAttribute('data-save-state', 'saved');
+
+  await page.reload();
+  await expect(row).toHaveClass(/is-silent/);
+  await row.locator('.event-slot__file').click({ button: 'right' });
+  await expect(silence).toHaveAttribute('aria-checked', 'true');
+  await silence.click();
+  await expect(row).toContainText('Unassigned');
+  await expect(stand).not.toHaveClass(/is-silent/);
+  await expect(slot(page, 'ui_start_hover')).toContainText('first.wav');
+  expect(await page.evaluate(() => window.__sfxEvents)).toEqual([]);
 });
 
 for (const fallback of [false, true]) {
