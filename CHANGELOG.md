@@ -1,13 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## 1.1.0 - 2026-12-14
 
+- Add sound event for keyboard focus.
+- Add sound events for press and hold.
+- Add sound events for drag and drop.
 - Add the Attention sound event for buttons that draw the player's attention.
-
-## 1.1.0 - 2026-12-13
-
-- Add 8 assignable sound events for keyboard focus, press and hold, and drag
-  and drop. Try all eight in Playground.
 - Refine the workspace controls, sound cards, and Export table. Waveform previews
   make quiet sounds easier to see.
 - Update the Game demo with keyboard navigation, interactive cards, inventory
