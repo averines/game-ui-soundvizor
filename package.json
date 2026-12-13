@@ -1,6 +1,6 @@
 {
   "name": "game-ui-soundvizor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Assign your sounds to game UI events, hear them in action, and export the mapping.",
   "scripts": {
