@@ -1,6 +1,9 @@
 (() => {
   'use strict';
   const eventLogLimit = 10;
+  const rewardAttentionEvent = 'ui_button_attention';
+  const rewardAttentionInterval = 1500;
+  const notificationDuration = 2000;
   const settingControlSelector = '[data-play-setting], [data-play-action="select"]';
   const qualityLevels = ['Low', 'Medium', 'High', 'Ultra'];
   let instance = 0;
@@ -277,7 +280,7 @@
     };
   }
 
-  function create(host, { onEvent, onVolume = () => {} }) {
+  function create(host, { onEvent, onStopEvent = () => {}, onVolume = () => {} }) {
     const id = `sfx-play-${++instance}`;
     const abort = new AbortController();
     const { signal } = abort;
@@ -301,10 +304,12 @@
     let scanner = null;
     let rewardState = 'scan';
     let rewardReveal = null;
+    let rewardAttentionTimer = null;
+    let notificationTimer;
     const scrollStates = new WeakMap();
     const button = (action, label, { hover = 'ui_button_hover', attributes = '', primary = false } = {}) =>
       `<button type="button" class="play-button${primary ? ' play-button--primary' : ''}" data-play-action="${action}" data-play-hover="${hover}" ${attributes}>${label}</button>`;
-    host.innerHTML = `<div class="play-scene" style="--play-log-limit: ${eventLogLimit}">
+    host.innerHTML = `<div class="play-scene" style="--play-log-limit: ${eventLogLimit}; --play-attention-period: ${rewardAttentionInterval}ms">
       <div class="play-content"></div>
       <div class="play-content play-content--outgoing" inert aria-hidden="true"></div>
       <p class="play-message" role="status" aria-atomic="true"></p>
@@ -445,19 +450,35 @@
 
     const revealedAttribute = kind => revealedCards.has(kind) ? ' data-revealed="restored"' : '';
 
-    function offerReward() {
-      if (rewardState !== 'ready' || !active || document.hidden || screen !== 'playing' || inventoryDialog.open ||
-          fade.firstElementChild || scanner.isHolding()) return;
-      const scan = content.querySelector('.play-scan');
+    function stopRewardAttention() {
+      if (rewardAttentionTimer === null) return;
+      clearInterval(rewardAttentionTimer);
+      rewardAttentionTimer = null;
+      content.querySelector('[data-attention]')?.removeAttribute('data-attention');
+      onStopEvent(rewardAttentionEvent);
+    }
+
+    function updateRewardAttention() {
+      const available = rewardState === 'available';
+      if ((!available && rewardState !== 'ready') || !active || document.hidden || screen !== 'playing' ||
+          inventoryDialog.open || fade.firstElementChild) {
+        stopRewardAttention();
+        return;
+      }
+      if (rewardAttentionTimer !== null || (!available && scanner.isHolding())) return;
       const claim = content.querySelector('[data-play-action="claim-reward"]');
-      const restoreFocus = document.activeElement === scan;
-      rewardState = 'available';
-      scan.hidden = true;
-      claim.hidden = false;
+      if (!available) {
+        const scan = content.querySelector('.play-scan');
+        const restoreFocus = document.activeElement === scan;
+        rewardState = 'available';
+        scan.hidden = true;
+        claim.hidden = false;
+        content.querySelector('.play-world__objective-text').textContent = 'Claim the reward';
+        if (restoreFocus) claim.focus({ preventScroll: true });
+      }
       claim.dataset.attention = '';
-      content.querySelector('.play-world__objective-text').textContent = 'Claim the reward';
-      if (restoreFocus) claim.focus({ preventScroll: true });
-      send('ui_button_attention');
+      rewardAttentionTimer = setInterval(() => send(rewardAttentionEvent), rewardAttentionInterval);
+      send(rewardAttentionEvent);
     }
 
     function revealReward(card) {
@@ -469,7 +490,7 @@
         if (rewardState !== 'revealing' || rewardReveal !== animation) return;
         rewardReveal = null;
         rewardState = 'ready';
-        offerReward();
+        updateRewardAttention();
       }
       if (animation) void animation.finished.then(finish, finish);
       else finish();
@@ -480,8 +501,8 @@
       const scan = content.querySelector('.play-scan');
       const restoreFocus = document.activeElement === claim;
       rewardState = 'scan';
+      stopRewardAttention();
       claim.hidden = true;
-      delete claim.dataset.attention;
       scan.hidden = false;
       content.querySelector('.play-world__objective-text').textContent = 'Reward claimed';
       if (restoreFocus) scan.focus({ preventScroll: true });
@@ -492,8 +513,7 @@
     function render() {
       const previousScreen = root.dataset.screen;
       selectOpen = false;
-      message.textContent = '';
-      delete message.dataset.kind;
+      hideNotification();
       if (screen !== 'playing' && screen !== 'pause') {
         scanner = null;
         if (message.parentElement !== root) fade.after(message);
@@ -568,7 +588,7 @@
               if (!revealed) content.querySelector('.play-world__objective-text').textContent = 'Reveal the reward card';
             },
             onComplete: () => revealReward(rewardCard),
-            onRelease: offerReward
+            onRelease: updateRewardAttention
           });
         }
         content.querySelector('.play-world__view').inert = paused;
@@ -594,6 +614,7 @@
       const previousScreen = screen;
       const outgoing = content.firstElementChild;
       screen = nextScreen;
+      stopRewardAttention();
       if (previousScreen === 'playing') scanner.cancel();
       clearFade();
       render();
@@ -610,7 +631,7 @@
       if (screen === 'pause') send('ui_modal_open');
 
       if (reducedMotion.matches || outgoing === content.firstElementChild) {
-        offerReward();
+        updateRewardAttention();
         return;
       }
       // Keep the previous screen visible during the fade, outside the focus order.
@@ -629,7 +650,7 @@
         outgoing.animate([{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }], timing);
       }
       const animation = fade.animate(fadeOut, timing);
-      animation.finished.then(() => { outgoing.remove(); offerReward(); }, () => outgoing.remove());
+      animation.finished.then(() => { outgoing.remove(); updateRewardAttention(); }, () => outgoing.remove());
     }
 
     function stopLoading() {
@@ -671,7 +692,7 @@
     for (const dialog of dialogs) listen(dialog, 'cancel', dialogDismissed);
     listen(credits, 'submit', dialogDismissed);
     listen(inventoryDialog, 'submit', dialogDismissed);
-    listen(inventoryDialog, 'close', offerReward);
+    listen(inventoryDialog, 'close', updateRewardAttention);
     listen(confirmMenu, 'submit', event => {
       if (event.submitter?.value !== 'return') {
         send('ui_modal_close');
@@ -682,9 +703,17 @@
       goTo('menu');
     });
 
+    function hideNotification() {
+      clearTimeout(notificationTimer);
+      message.textContent = '';
+      delete message.dataset.kind;
+    }
+
     function showNotification(kind, text) {
+      clearTimeout(notificationTimer);
       message.dataset.kind = kind;
       message.textContent = text;
+      notificationTimer = setTimeout(hideNotification, notificationDuration);
       send(`ui_notification_${kind}`);
     }
 
@@ -779,6 +808,7 @@
       } else if (action === 'settings-back') backFromSettings();
       else if (action === 'pause') goTo('pause');
       else if (action === 'inventory') {
+        stopRewardAttention();
         openDialog(inventoryDialog);
         scanner.cancel();
       }
@@ -920,12 +950,14 @@
       scanner?.cancel(true);
       inventory.cancel();
     });
-    listen(document, 'visibilitychange', offerReward);
+    listen(document, 'visibilitychange', updateRewardAttention);
     render();
     return {
       setActive(value) {
         active = Boolean(value);
         if (!active) {
+          stopRewardAttention();
+          hideNotification();
           scanner?.cancel();
           inventory.cancel();
           closeSelect();
@@ -940,10 +972,12 @@
         } else if (screen === 'start' || screen === 'menu') {
           content.querySelector(screen === 'start' ? '[data-play-action="start"]' : '[data-play-action="new"]')?.focus({ preventScroll: true });
         }
-        if (active) offerReward();
+        if (active) updateRewardAttention();
       },
       destroy() {
         active = false;
+        stopRewardAttention();
+        hideNotification();
         scanner?.cancel();
         inventory.cancel();
         for (const dialog of dialogs) if (dialog.open) dialog.close();

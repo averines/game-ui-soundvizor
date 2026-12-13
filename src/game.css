@@ -346,7 +346,7 @@
 }
 .play-button[data-play-action="claim-reward"] { --play-button-edge: var(--play-accent); }
 @media (prefers-reduced-motion: no-preference) {
-  .play-button[data-attention] { animation: play-claim-attention 900ms ease-in-out 2; }
+  .play-button[data-attention] { animation: play-claim-attention var(--play-attention-period) ease-in-out infinite; }
   @keyframes play-claim-attention {
     0%, 100% { filter: drop-shadow(0 0 0 transparent); }
     45% { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--play-accent) 65%, transparent)); }

@@ -918,7 +918,7 @@ dialog h2{color:var(--text-strong)}
 }
 .play-button[data-play-action="claim-reward"] { --play-button-edge: var(--play-accent); }
 @media (prefers-reduced-motion: no-preference) {
-  .play-button[data-attention] { animation: play-claim-attention 900ms ease-in-out 2; }
+  .play-button[data-attention] { animation: play-claim-attention var(--play-attention-period) ease-in-out infinite; }
   @keyframes play-claim-attention {
     0%, 100% { filter: drop-shadow(0 0 0 transparent); }
     45% { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--play-accent) 65%, transparent)); }
@@ -2115,6 +2115,9 @@ dialog h2{color:var(--text-strong)}
 (() => {
   'use strict';
   const eventLogLimit = 10;
+  const rewardAttentionEvent = 'ui_button_attention';
+  const rewardAttentionInterval = 1500;
+  const notificationDuration = 2000;
   const settingControlSelector = '[data-play-setting], [data-play-action="select"]';
   const qualityLevels = ['Low', 'Medium', 'High', 'Ultra'];
   let instance = 0;
@@ -2391,7 +2394,7 @@ dialog h2{color:var(--text-strong)}
     };
   }
 
-  function create(host, { onEvent, onVolume = () => {} }) {
+  function create(host, { onEvent, onStopEvent = () => {}, onVolume = () => {} }) {
     const id = `sfx-play-${++instance}`;
     const abort = new AbortController();
     const { signal } = abort;
@@ -2415,10 +2418,12 @@ dialog h2{color:var(--text-strong)}
     let scanner = null;
     let rewardState = 'scan';
     let rewardReveal = null;
+    let rewardAttentionTimer = null;
+    let notificationTimer;
     const scrollStates = new WeakMap();
     const button = (action, label, { hover = 'ui_button_hover', attributes = '', primary = false } = {}) =>
       `<button type="button" class="play-button${primary ? ' play-button--primary' : ''}" data-play-action="${action}" data-play-hover="${hover}" ${attributes}>${label}</button>`;
-    host.innerHTML = `<div class="play-scene" style="--play-log-limit: ${eventLogLimit}">
+    host.innerHTML = `<div class="play-scene" style="--play-log-limit: ${eventLogLimit}; --play-attention-period: ${rewardAttentionInterval}ms">
       <div class="play-content"></div>
       <div class="play-content play-content--outgoing" inert aria-hidden="true"></div>
       <p class="play-message" role="status" aria-atomic="true"></p>
@@ -2559,19 +2564,35 @@ dialog h2{color:var(--text-strong)}
 
     const revealedAttribute = kind => revealedCards.has(kind) ? ' data-revealed="restored"' : '';
 
-    function offerReward() {
-      if (rewardState !== 'ready' || !active || document.hidden || screen !== 'playing' || inventoryDialog.open ||
-          fade.firstElementChild || scanner.isHolding()) return;
-      const scan = content.querySelector('.play-scan');
+    function stopRewardAttention() {
+      if (rewardAttentionTimer === null) return;
+      clearInterval(rewardAttentionTimer);
+      rewardAttentionTimer = null;
+      content.querySelector('[data-attention]')?.removeAttribute('data-attention');
+      onStopEvent(rewardAttentionEvent);
+    }
+
+    function updateRewardAttention() {
+      const available = rewardState === 'available';
+      if ((!available && rewardState !== 'ready') || !active || document.hidden || screen !== 'playing' ||
+          inventoryDialog.open || fade.firstElementChild) {
+        stopRewardAttention();
+        return;
+      }
+      if (rewardAttentionTimer !== null || (!available && scanner.isHolding())) return;
       const claim = content.querySelector('[data-play-action="claim-reward"]');
-      const restoreFocus = document.activeElement === scan;
-      rewardState = 'available';
-      scan.hidden = true;
-      claim.hidden = false;
+      if (!available) {
+        const scan = content.querySelector('.play-scan');
+        const restoreFocus = document.activeElement === scan;
+        rewardState = 'available';
+        scan.hidden = true;
+        claim.hidden = false;
+        content.querySelector('.play-world__objective-text').textContent = 'Claim the reward';
+        if (restoreFocus) claim.focus({ preventScroll: true });
+      }
       claim.dataset.attention = '';
-      content.querySelector('.play-world__objective-text').textContent = 'Claim the reward';
-      if (restoreFocus) claim.focus({ preventScroll: true });
-      send('ui_button_attention');
+      rewardAttentionTimer = setInterval(() => send(rewardAttentionEvent), rewardAttentionInterval);
+      send(rewardAttentionEvent);
     }
 
     function revealReward(card) {
@@ -2583,7 +2604,7 @@ dialog h2{color:var(--text-strong)}
         if (rewardState !== 'revealing' || rewardReveal !== animation) return;
         rewardReveal = null;
         rewardState = 'ready';
-        offerReward();
+        updateRewardAttention();
       }
       if (animation) void animation.finished.then(finish, finish);
       else finish();
@@ -2594,8 +2615,8 @@ dialog h2{color:var(--text-strong)}
       const scan = content.querySelector('.play-scan');
       const restoreFocus = document.activeElement === claim;
       rewardState = 'scan';
+      stopRewardAttention();
       claim.hidden = true;
-      delete claim.dataset.attention;
       scan.hidden = false;
       content.querySelector('.play-world__objective-text').textContent = 'Reward claimed';
       if (restoreFocus) scan.focus({ preventScroll: true });
@@ -2606,8 +2627,7 @@ dialog h2{color:var(--text-strong)}
     function render() {
       const previousScreen = root.dataset.screen;
       selectOpen = false;
-      message.textContent = '';
-      delete message.dataset.kind;
+      hideNotification();
       if (screen !== 'playing' && screen !== 'pause') {
         scanner = null;
         if (message.parentElement !== root) fade.after(message);
@@ -2682,7 +2702,7 @@ dialog h2{color:var(--text-strong)}
               if (!revealed) content.querySelector('.play-world__objective-text').textContent = 'Reveal the reward card';
             },
             onComplete: () => revealReward(rewardCard),
-            onRelease: offerReward
+            onRelease: updateRewardAttention
           });
         }
         content.querySelector('.play-world__view').inert = paused;
@@ -2708,6 +2728,7 @@ dialog h2{color:var(--text-strong)}
       const previousScreen = screen;
       const outgoing = content.firstElementChild;
       screen = nextScreen;
+      stopRewardAttention();
       if (previousScreen === 'playing') scanner.cancel();
       clearFade();
       render();
@@ -2724,7 +2745,7 @@ dialog h2{color:var(--text-strong)}
       if (screen === 'pause') send('ui_modal_open');
 
       if (reducedMotion.matches || outgoing === content.firstElementChild) {
-        offerReward();
+        updateRewardAttention();
         return;
       }
       // Keep the previous screen visible during the fade, outside the focus order.
@@ -2743,7 +2764,7 @@ dialog h2{color:var(--text-strong)}
         outgoing.animate([{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }], timing);
       }
       const animation = fade.animate(fadeOut, timing);
-      animation.finished.then(() => { outgoing.remove(); offerReward(); }, () => outgoing.remove());
+      animation.finished.then(() => { outgoing.remove(); updateRewardAttention(); }, () => outgoing.remove());
     }
 
     function stopLoading() {
@@ -2785,7 +2806,7 @@ dialog h2{color:var(--text-strong)}
     for (const dialog of dialogs) listen(dialog, 'cancel', dialogDismissed);
     listen(credits, 'submit', dialogDismissed);
     listen(inventoryDialog, 'submit', dialogDismissed);
-    listen(inventoryDialog, 'close', offerReward);
+    listen(inventoryDialog, 'close', updateRewardAttention);
     listen(confirmMenu, 'submit', event => {
       if (event.submitter?.value !== 'return') {
         send('ui_modal_close');
@@ -2796,9 +2817,17 @@ dialog h2{color:var(--text-strong)}
       goTo('menu');
     });
 
+    function hideNotification() {
+      clearTimeout(notificationTimer);
+      message.textContent = '';
+      delete message.dataset.kind;
+    }
+
     function showNotification(kind, text) {
+      clearTimeout(notificationTimer);
       message.dataset.kind = kind;
       message.textContent = text;
+      notificationTimer = setTimeout(hideNotification, notificationDuration);
       send(`ui_notification_${kind}`);
     }
 
@@ -2893,6 +2922,7 @@ dialog h2{color:var(--text-strong)}
       } else if (action === 'settings-back') backFromSettings();
       else if (action === 'pause') goTo('pause');
       else if (action === 'inventory') {
+        stopRewardAttention();
         openDialog(inventoryDialog);
         scanner.cancel();
       }
@@ -3034,12 +3064,14 @@ dialog h2{color:var(--text-strong)}
       scanner?.cancel(true);
       inventory.cancel();
     });
-    listen(document, 'visibilitychange', offerReward);
+    listen(document, 'visibilitychange', updateRewardAttention);
     render();
     return {
       setActive(value) {
         active = Boolean(value);
         if (!active) {
+          stopRewardAttention();
+          hideNotification();
           scanner?.cancel();
           inventory.cancel();
           closeSelect();
@@ -3054,10 +3086,12 @@ dialog h2{color:var(--text-strong)}
         } else if (screen === 'start' || screen === 'menu') {
           content.querySelector(screen === 'start' ? '[data-play-action="start"]' : '[data-play-action="new"]')?.focus({ preventScroll: true });
         }
-        if (active) offerReward();
+        if (active) updateRewardAttention();
       },
       destroy() {
         active = false;
+        stopRewardAttention();
+        hideNotification();
         scanner?.cancel();
         inventory.cancel();
         for (const dialog of dialogs) if (dialog.open) dialog.close();
@@ -4661,7 +4695,7 @@ dialog h2{color:var(--text-strong)}
     return null;
   }
   const stand = SFXStand.mount($('#game-host'), { emit, stop: player.stop, isEditing, onLayout: scheduleWires });
-  const game = SFXGame.create($('#play-host'), { onEvent: emit, onVolume: value => player.setVolume(value) });
+  const game = SFXGame.create($('#play-host'), { onEvent: emit, onStopEvent: player.stop, onVolume: value => player.setVolume(value) });
   renderSlots();
 
   function eventTarget(node) {

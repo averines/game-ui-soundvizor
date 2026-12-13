@@ -17,7 +17,8 @@
 - Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
 - Assign a Button attention sound and hover over Attention btn in Playground for an accent glow and repeating audio that stop when you move away.
 - List Button attention after Back and Close in Events and Export.
-- Claim the reward card in Game after its reveal. The new button pulses and plays the assigned Button attention sound once.
+- Claim the reward card in Game after its reveal. The button pulses and repeats the assigned Button attention sound until claimed.
+- Hide Game notifications after two seconds.
 
 ## 1.1.0 - 2026-12-13
 

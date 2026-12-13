@@ -875,7 +875,7 @@
     return null;
   }
   const stand = SFXStand.mount($('#game-host'), { emit, stop: player.stop, isEditing, onLayout: scheduleWires });
-  const game = SFXGame.create($('#play-host'), { onEvent: emit, onVolume: value => player.setVolume(value) });
+  const game = SFXGame.create($('#play-host'), { onEvent: emit, onStopEvent: player.stop, onVolume: value => player.setVolume(value) });
   renderSlots();
 
   function eventTarget(node) {

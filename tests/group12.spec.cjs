@@ -1142,10 +1142,18 @@ test('Game plays all eight assigned WAVs and inventory dialog sounds offline and
   expect(width.document).toBe(width.viewport);
 });
 
-test('the card actions play the assigned Info, Warning, Attention and Success WAVs', async ({ page }) => {
+test('card actions play the assigned WAVs and claiming stops the repeating Attention audio', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__rewardAttentionStops = 0;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      if (this.buffer?.duration === 8) window.__rewardAttentionStops++;
+      return stop.apply(this, args);
+    };
+  });
   await page.context().setOffline(true);
   await open(page);
-  const attentionAudio = audio('reward-ready.wav', .48);
+  const attentionAudio = audio('reward-ready.wav', 8);
   await importAudio(page, [firstAudio, secondAudio, thirdAudio, attentionAudio]);
   await assign(page, firstAudio.name, 'ui_notification_info');
   await assign(page, secondAudio.name, 'ui_notification_warning');
@@ -1211,25 +1219,35 @@ test('the card actions play the assigned Info, Warning, Attention and Success WA
   expect(notice.y - cardsBefore.y - cardsBefore.height).toBeGreaterThanOrEqual(24);
   expect(notice.y + notice.height).toBeLessThan(before[0].y);
 
+  const time = Date.now();
+  await page.clock.install({ time });
+  await page.clock.pauseAt(time + 1000);
   await scan.focus();
   await page.keyboard.down('Space');
+  await page.clock.runFor(1100);
   await expect(reward).toHaveAttribute('data-revealed', '');
   const claim = reward.getByRole('button', { name: 'Claim reward', exact: true });
   await expect(claim).toBeHidden();
   await page.keyboard.up('Space');
   await expect(claim).toBeFocused();
   await expect(claim).toHaveCSS('animation-name', 'play-claim-attention');
-  await expect.poll(played).toEqual([120, 240, 480]);
+  await expect.poll(played).toEqual([120, 240, 8000]);
   await expect(game.getByRole('list', { name: 'Recent game events' }).getByText(attentionAudio.name)).toBeVisible();
+  await page.clock.runFor(1500);
+  await expect.poll(played).toEqual([120, 240, 8000, 8000]);
+  expect(await page.evaluate(() => window.__rewardAttentionStops)).toBe(1);
   await claim.press('Enter');
   await expect(message).toHaveAttribute('data-kind', 'success');
   await expect(message).toHaveText('Reward claimed: one certified space potato.');
-  await expect.poll(played).toEqual([120, 240, 480, 360]);
+  await expect.poll(played).toEqual([120, 240, 8000, 8000, 360]);
+  expect(await page.evaluate(() => window.__rewardAttentionStops)).toBe(2);
+  await page.clock.runFor(4500);
+  expect(await played()).toEqual([120, 240, 8000, 8000, 360]);
   expect(await controls()).toEqual(before);
 
   await openSupply.press('Enter');
   await expect(message).toHaveAttribute('data-kind', 'info');
-  await expect.poll(played).toEqual([120, 240, 480, 360, 120]);
+  await expect.poll(played).toEqual([120, 240, 8000, 8000, 360, 120]);
   await page.keyboard.press('Escape');
   await expect(game.getByRole('complementary', { name: 'Pause' })).toBeVisible();
   await expect(message).toBeEmpty();

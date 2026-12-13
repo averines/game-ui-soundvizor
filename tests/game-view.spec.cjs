@@ -141,6 +141,8 @@ test('revealed cards survive settings and Continue and reset in a new game', asy
   const resume = page.getByRole('button', { name: 'Resume game' });
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
+  await page.clock.runFor(3000);
+  expect(await page.evaluate(() => events.filter(id => id === 'ui_button_attention'))).toEqual([]);
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await resume.press('Enter');
   await expect(revealed).toHaveCount(3);
@@ -152,7 +154,8 @@ test('revealed cards survive settings and Continue and reset in a new game', asy
   await page.getByRole('button', { name: 'Continue', exact: true }).press('Enter');
   await expect(revealed).toHaveCount(3);
   await expect(claim).toBeVisible();
-  expect(await page.evaluate(() => events.filter(id => id === 'ui_button_attention' || id.startsWith('ui_notification_')))).toEqual([]);
+  expect(await page.evaluate(() => events.filter(id => id === 'ui_button_attention' || id.startsWith('ui_notification_'))))
+    .toEqual(['ui_button_attention', 'ui_button_attention']);
 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Main menu', exact: true }).press('Enter');
@@ -164,12 +167,13 @@ test('revealed cards survive settings and Continue and reset in a new game', asy
   await expect(claim).toBeHidden();
 });
 
-test('a reward reveal completed during pause announces the claim on resume', async ({ page }) => {
+test('reward attention waits for gameplay, repeats until claimed and pauses with the game', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await enterWorld(page);
   const reward = page.getByRole('group', { name: 'Reward card' });
   const scan = reward.getByRole('button', { name: 'Hold to scan' });
   const claim = reward.getByRole('button', { name: 'Claim reward' });
+  const pulse = page.locator('.play-cards__item--scanner [data-attention]');
   const countAttentions = () => page.evaluate(() => events.filter(id => id === 'ui_button_attention').length);
   await scan.focus();
   await page.keyboard.down('Space');
@@ -186,11 +190,62 @@ test('a reward reveal completed during pause announces the claim on resume', asy
   await page.getByRole('button', { name: 'Resume game' }).press('Enter');
   await expect(claim).toBeVisible();
   expect(await countAttentions()).toBe(1);
+  await page.clock.runFor(4500);
+  expect(await countAttentions()).toBe(4);
+  await expect(claim).toHaveCSS('animation-iteration-count', 'infinite');
+  await expect(claim).toHaveCSS('animation-duration', '1.5s');
+
+  await page.keyboard.press('Escape');
+  await expect(pulse).toHaveCount(0);
+  await page.clock.runFor(4500);
+  expect(await countAttentions()).toBe(4);
+  await page.getByRole('button', { name: 'Resume game' }).press('Enter');
+  await expect(claim).toHaveCSS('animation-name', 'play-claim-attention');
+  expect(await countAttentions()).toBe(5);
+
+  await page.keyboard.press('i');
+  await expect(page.getByRole('dialog', { name: 'Inventory' })).toBeVisible();
+  await expect(pulse).toHaveCount(0);
+  await page.clock.runFor(4500);
+  expect(await countAttentions()).toBe(5);
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(32);
+  await expect(claim).toHaveCSS('animation-name', 'play-claim-attention');
+  expect(await countAttentions()).toBe(6);
+
   await claim.press('Enter');
   await expect(claim).toBeHidden();
   await expect(scan).toBeFocused();
   await expect(page.getByRole('group', { name: 'Objective' })).toContainText('Reward claimed');
-  expect(await countAttentions()).toBe(1);
+  await page.clock.runFor(4500);
+  expect(await countAttentions()).toBe(6);
+});
+
+test('Game notifications expire two seconds after the latest message', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await enterWorld(page);
+  const notification = page.locator('.play-message');
+  const open = name => page.getByRole('group', { name }).getByRole('button', { name: 'Open' }).press('Enter');
+  await open('Supply card');
+  await expect(notification).toContainText('Cargo manifest');
+  await page.clock.runFor(1500);
+  await open('Quarantine card');
+  await page.clock.runFor(1999);
+  await expect(notification).toContainText('Quarantine alert');
+  await page.clock.runFor(1);
+  await expect(notification).toBeEmpty();
+  await expect(notification).not.toHaveAttribute('data-kind');
+
+  await open('Supply card');
+  await page.clock.runFor(500);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
+  await expect(notification).toBeEmpty();
+  await page.getByRole('button', { name: 'Apply', exact: true }).press('Enter');
+  await page.clock.runFor(1999);
+  await expect(notification).toHaveText('Settings applied');
+  await page.clock.runFor(1);
+  await expect(notification).toBeEmpty();
 });
 
 async function center(locator) {
