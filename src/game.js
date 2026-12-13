@@ -18,7 +18,7 @@
     }
   }
 
-  function mountScanner(card, { send, canInteract, setRevealed, onComplete }) {
+  function mountScanner(card, { send, canInteract, setRevealed, onComplete, onRelease }) {
     const scan = card.querySelector('.play-scan');
     const status = card.querySelector('.play-scan-status');
     const holdDuration = 1000;
@@ -70,7 +70,8 @@
       stopCardMotion();
       scan.style.removeProperty('--hold-progress');
       if (pointerId !== undefined && scan.hasPointerCapture(pointerId)) scan.releasePointerCapture(pointerId);
-      if (!complete) {
+      if (complete) onRelease();
+      else {
         status.textContent = notify ? 'Scan canceled.' : '';
         if (notify) send('ui_hold_cancel');
       }
@@ -98,7 +99,7 @@
       }
     });
     scan.addEventListener('blur', () => { if (hold?.key) cancel(); });
-    return { cancel };
+    return { cancel, isHolding: () => hold !== null };
   }
 
   const cardArt = kind => `<div class="play-cards__art" aria-hidden="true">
@@ -298,6 +299,8 @@
     let sliderPointer = null;
     let lastSliderSound = -Infinity;
     let scanner = null;
+    let rewardState = 'scan';
+    let rewardReveal = null;
     const scrollStates = new WeakMap();
     const button = (action, label, { hover = 'ui_button_hover', attributes = '', primary = false } = {}) =>
       `<button type="button" class="play-button${primary ? ' play-button--primary' : ''}" data-play-action="${action}" data-play-hover="${hover}" ${attributes}>${label}</button>`;
@@ -442,6 +445,50 @@
 
     const revealedAttribute = kind => revealedCards.has(kind) ? ' data-revealed="restored"' : '';
 
+    function offerReward() {
+      if (rewardState !== 'ready' || !active || document.hidden || screen !== 'playing' || inventoryDialog.open ||
+          fade.firstElementChild || scanner.isHolding()) return;
+      const scan = content.querySelector('.play-scan');
+      const claim = content.querySelector('[data-play-action="claim-reward"]');
+      const restoreFocus = document.activeElement === scan;
+      rewardState = 'available';
+      scan.hidden = true;
+      claim.hidden = false;
+      claim.dataset.attention = '';
+      content.querySelector('.play-world__objective-text').textContent = 'Claim the reward';
+      if (restoreFocus) claim.focus({ preventScroll: true });
+      send('ui_button_attention');
+    }
+
+    function revealReward(card) {
+      rewardState = 'revealing';
+      const animation = card.querySelector('.play-cards__card').getAnimations()
+        .find(effect => effect.animationName === 'play-reward-reveal');
+      rewardReveal = animation;
+      function finish() {
+        if (rewardState !== 'revealing' || rewardReveal !== animation) return;
+        rewardReveal = null;
+        rewardState = 'ready';
+        offerReward();
+      }
+      if (animation) void animation.finished.then(finish, finish);
+      else finish();
+    }
+
+    function claimReward(claim) {
+      if (screen !== 'playing' || rewardState !== 'available' || inventoryDialog.open) return;
+      const scan = content.querySelector('.play-scan');
+      const restoreFocus = document.activeElement === claim;
+      rewardState = 'scan';
+      claim.hidden = true;
+      delete claim.dataset.attention;
+      scan.hidden = false;
+      content.querySelector('.play-world__objective-text').textContent = 'Reward claimed';
+      if (restoreFocus) scan.focus({ preventScroll: true });
+      send('ui_button_click');
+      showNotification('success', 'Reward claimed: one certified space potato.');
+    }
+
     function render() {
       const previousScreen = root.dataset.screen;
       selectOpen = false;
@@ -470,10 +517,18 @@
       } else if (screen === 'playing' || screen === 'pause') {
         const paused = screen === 'pause';
         if (previousScreen !== 'playing' && previousScreen !== 'pause') {
+          // A rebuilt world shows previously revealed cards without replaying their animation.
+          if (rewardState === 'revealing') {
+            rewardReveal = null;
+            rewardState = 'ready';
+          }
+          const canClaim = rewardState === 'available';
+          const objective = canClaim ? 'Claim the reward'
+            : rewardState === 'scan' && revealedCards.has('success') ? 'Reward claimed' : 'Reveal the reward card';
           content.innerHTML = `<section class="play-world">
             <div class="play-world__view">
               <header>
-                <div class="play-world__objective" role="group" aria-labelledby="${id}-objective" tabindex="-1"><p class="play-world__objective-label" id="${id}-objective">Objective</p><p>Reveal the reward card</p></div>
+                <div class="play-world__objective" role="group" aria-labelledby="${id}-objective" tabindex="-1"><p class="play-world__objective-label" id="${id}-objective">Objective</p><p class="play-world__objective-text">${objective}</p></div>
               </header>
               <div class="play-world__cards">
                 <section class="play-cards" aria-label="Loot cards">
@@ -483,7 +538,8 @@
                   </div>
                   <div class="play-cards__item play-cards__item--scanner" role="group" aria-label="Reward card"${revealedAttribute('success')}>
                     ${cardArt('success')}
-                    <button type="button" class="play-button play-scan">Hold to scan</button>
+                    <button type="button" class="play-button play-scan" ${canClaim ? 'hidden' : ''}>Hold to scan</button>
+                    ${button('claim-reward', 'Claim reward', { attributes: canClaim ? '' : 'hidden' })}
                     <p class="play-scan-status" aria-live="polite"></p>
                   </div>
                   <div class="play-cards__item" role="group" aria-label="Quarantine card"${revealedAttribute('warning')}>
@@ -506,9 +562,13 @@
           content.querySelector('.play-world__notice').append(message);
           const rewardCard = content.querySelector('.play-cards__item--scanner');
           scanner = mountScanner(rewardCard, {
-            send, canInteract: () => active && screen === 'playing' && !inventoryDialog.open,
-            setRevealed: revealed => setCardRevealed(rewardCard, 'success', revealed),
-            onComplete: () => showNotification('success', 'Reward unlocked: one certified space potato.')
+            send, canInteract: () => active && screen === 'playing' && rewardState === 'scan' && !inventoryDialog.open,
+            setRevealed: revealed => {
+              setCardRevealed(rewardCard, 'success', revealed);
+              if (!revealed) content.querySelector('.play-world__objective-text').textContent = 'Reveal the reward card';
+            },
+            onComplete: () => revealReward(rewardCard),
+            onRelease: offerReward
           });
         }
         content.querySelector('.play-world__view').inert = paused;
@@ -533,9 +593,9 @@
     function goTo(nextScreen) {
       const previousScreen = screen;
       const outgoing = content.firstElementChild;
+      screen = nextScreen;
       if (previousScreen === 'playing') scanner.cancel();
       clearFade();
-      screen = nextScreen;
       render();
 
       const focusTarget = screen === 'start' ? '[data-play-action="start"]'
@@ -549,7 +609,10 @@
       if (previousScreen === 'pause') send('ui_modal_close');
       if (screen === 'pause') send('ui_modal_open');
 
-      if (reducedMotion.matches || outgoing === content.firstElementChild) return;
+      if (reducedMotion.matches || outgoing === content.firstElementChild) {
+        offerReward();
+        return;
+      }
       // Keep the previous screen visible during the fade, outside the focus order.
       for (const node of outgoing.querySelectorAll('[id]')) node.removeAttribute('id');
       fade.append(outgoing);
@@ -566,7 +629,7 @@
         outgoing.animate([{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }], timing);
       }
       const animation = fade.animate(fadeOut, timing);
-      animation.finished.then(() => outgoing.remove(), () => outgoing.remove());
+      animation.finished.then(() => { outgoing.remove(); offerReward(); }, () => outgoing.remove());
     }
 
     function stopLoading() {
@@ -576,6 +639,8 @@
 
     function loadNewGame() {
       revealedCards.clear();
+      rewardState = 'scan';
+      rewardReveal = null;
       inventory.reset();
       goTo('loading');
       const progress = content.querySelector('.play-loading__progress');
@@ -606,6 +671,7 @@
     for (const dialog of dialogs) listen(dialog, 'cancel', dialogDismissed);
     listen(credits, 'submit', dialogDismissed);
     listen(inventoryDialog, 'submit', dialogDismissed);
+    listen(inventoryDialog, 'close', offerReward);
     listen(confirmMenu, 'submit', event => {
       if (event.submitter?.value !== 'return') {
         send('ui_modal_close');
@@ -702,6 +768,7 @@
           : 'Quarantine alert: the cargo is asking for Wi-Fi.');
         return;
       }
+      if (action === 'claim-reward') { claimReward(target); return; }
       if (['new', 'continue', 'settings', 'exit', 'resume', 'pause-settings', 'main-menu'].includes(action)) send('ui_menu_click');
       else send(action === 'settings-back' ? 'ui_back_click' : 'ui_button_click');
       if (action === 'new') loadNewGame();
@@ -712,8 +779,8 @@
       } else if (action === 'settings-back') backFromSettings();
       else if (action === 'pause') goTo('pause');
       else if (action === 'inventory') {
-        scanner.cancel();
         openDialog(inventoryDialog);
+        scanner.cancel();
       }
       else if (action === 'resume') goTo('playing');
       else if (action === 'main-menu') openDialog(confirmMenu);
@@ -853,6 +920,7 @@
       scanner?.cancel(true);
       inventory.cancel();
     });
+    listen(document, 'visibilitychange', offerReward);
     render();
     return {
       setActive(value) {
@@ -872,6 +940,7 @@
         } else if (screen === 'start' || screen === 'menu') {
           content.querySelector(screen === 'start' ? '[data-play-action="start"]' : '[data-play-action="new"]')?.focus({ preventScroll: true });
         }
+        if (active) offerReward();
       },
       destroy() {
         active = false;

@@ -120,9 +120,11 @@ async function enterWorld(page, width) {
 }
 
 test('revealed cards survive settings and Continue and reset in a new game', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterWorld(page);
   const cards = page.getByRole('region', { name: 'Loot cards' });
   const revealed = cards.locator('[data-revealed]');
+  const claim = cards.getByRole('button', { name: 'Claim reward' });
   for (const name of ['Supply card', 'Quarantine card']) {
     await cards.getByRole('group', { name }).getByRole('button', { name: 'Open' }).press('Enter');
   }
@@ -131,6 +133,9 @@ test('revealed cards survive settings and Continue and reset in a new game', asy
   await page.clock.runFor(1100);
   await page.keyboard.up('Space');
   await expect(revealed).toHaveCount(3);
+  await expect(claim).toBeFocused();
+  await expect(claim).toHaveCSS('animation-name', 'none');
+  expect(await page.evaluate(() => events.filter(id => id === 'ui_button_attention'))).toEqual(['ui_button_attention']);
   await page.evaluate(() => { events.length = 0; });
 
   const resume = page.getByRole('button', { name: 'Resume game' });
@@ -139,13 +144,15 @@ test('revealed cards survive settings and Continue and reset in a new game', asy
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await resume.press('Enter');
   await expect(revealed).toHaveCount(3);
+  await expect(claim).toBeVisible();
 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Main menu', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Return to menu', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Continue', exact: true }).press('Enter');
   await expect(revealed).toHaveCount(3);
-  expect(await page.evaluate(() => events.filter(id => id.startsWith('ui_notification_')))).toEqual([]);
+  await expect(claim).toBeVisible();
+  expect(await page.evaluate(() => events.filter(id => id === 'ui_button_attention' || id.startsWith('ui_notification_')))).toEqual([]);
 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Main menu', exact: true }).press('Enter');
@@ -154,6 +161,36 @@ test('revealed cards survive settings and Continue and reset in a new game', asy
   await page.clock.runFor(1800);
   await expect(cards).toBeVisible();
   await expect(revealed).toHaveCount(0);
+  await expect(claim).toBeHidden();
+});
+
+test('a reward reveal completed during pause announces the claim on resume', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await enterWorld(page);
+  const reward = page.getByRole('group', { name: 'Reward card' });
+  const scan = reward.getByRole('button', { name: 'Hold to scan' });
+  const claim = reward.getByRole('button', { name: 'Claim reward' });
+  const countAttentions = () => page.evaluate(() => events.filter(id => id === 'ui_button_attention').length);
+  await scan.focus();
+  await page.keyboard.down('Space');
+  await page.clock.runFor(1040);
+  await reward.evaluate(node => {
+    window.rewardReveal = node.getAnimations({ subtree: true }).find(effect => effect.animationName === 'play-reward-reveal');
+    rewardReveal.pause();
+  });
+  await page.keyboard.up('Space');
+  await expect(claim).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => rewardReveal.finish());
+  expect(await countAttentions()).toBe(0);
+  await page.getByRole('button', { name: 'Resume game' }).press('Enter');
+  await expect(claim).toBeVisible();
+  expect(await countAttentions()).toBe(1);
+  await claim.press('Enter');
+  await expect(claim).toBeHidden();
+  await expect(scan).toBeFocused();
+  await expect(page.getByRole('group', { name: 'Objective' })).toContainText('Reward claimed');
+  expect(await countAttentions()).toBe(1);
 });
 
 async function center(locator) {
@@ -170,6 +207,7 @@ for (const input of ['keyboard', 'mouse', 'touch']) {
       await enterWorld(page);
       const reward = page.getByRole('group', { name: 'Reward card' });
       const scan = reward.getByRole('button', { name: 'Hold to scan' });
+      const claim = reward.getByRole('button', { name: 'Claim reward' });
       const card = reward.locator('.play-cards__card');
       const faces = reward.locator('.play-cards__faces');
       await scan.scrollIntoViewIfNeeded();
@@ -183,15 +221,15 @@ for (const input of ['keyboard', 'mouse', 'touch']) {
       const up = key => input === 'keyboard' ? page.keyboard.up(key)
         : input === 'mouse' ? page.mouse.up()
           : session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      const sounds = () => page.evaluate(() => events);
+      const sounds = () => page.evaluate(() => events.filter(id => id !== 'ui_button_hover'));
       const progress = () => scan.evaluate(node => parseFloat(node.style.getPropertyValue('--hold-progress')) || 0);
       expect(await scan.evaluate(node => getComputedStyle(node, '::after').backgroundImage)).toMatch(/^linear-gradient\(to right,/);
 
       for (const [elapsed, key, sequence] of [
         [200, 'Space', ['ui_hold_start', 'ui_hold_cancel']],
         [700, 'Enter', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_cancel']],
-        [1200, 'Space', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_notification_success']],
-        [1200, 'Enter', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_notification_success']]
+        [1200, 'Space', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_button_attention']],
+        [1200, 'Enter', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_button_attention']]
       ]) {
         await page.evaluate(() => { events.length = 0; });
         await down(key);
@@ -203,16 +241,23 @@ for (const input of ['keyboard', 'mouse', 'touch']) {
         if (input === 'keyboard') await down(key);
         if (elapsed > 480) await page.clock.runFor(elapsed - 480);
         expect(await progress() === 100).toBe(elapsed === 1200);
+        await expect(claim).toBeHidden();
         await up(key);
         await page.clock.runFor(1100);
-        expect(await sounds()).toEqual(sequence);
-        expect(await progress()).toBe(0);
         const complete = elapsed === 1200;
+        if (complete) await expect(claim).toBeVisible();
+        expect(await sounds()).toEqual(sequence);
         await expect(card).toHaveCSS('animation-name', complete ? 'play-reward-reveal' : 'none');
         await expect(card).toHaveCSS('scale', complete ? '1.14' : '1');
         expect(await reward.getAttribute('data-revealed')).toBe(complete ? '' : null);
         await expect.poll(() => faces.evaluate(node => new DOMMatrix(getComputedStyle(node).transform).m11))
           .toBe(complete ? -1 : 1);
+        if (complete) {
+          await claim.press('Enter');
+          await expect(scan).toBeVisible();
+          expect(await sounds()).toEqual([...sequence, 'ui_button_click', 'ui_notification_success']);
+        }
+        expect(await progress()).toBe(0);
       }
 
       await page.evaluate(() => { events.length = 0; });
