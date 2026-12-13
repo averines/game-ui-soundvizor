@@ -15,7 +15,7 @@
 - Follow shared wire routes from sound cards to their branches beside Events.
 - Dim other wires when one or more sound cards are selected.
 - Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
-- Assign a Button attention sound and preview it by hovering over Attention in Playground.
+- Assign a Button attention sound and hover over Attention btn in Playground for a pulsing preview that stops when you move away.
 
 ## 1.1.0 - 2026-12-13
 

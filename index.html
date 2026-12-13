@@ -405,8 +405,17 @@ dialog h2{color:var(--text-strong)}
 .game-menu-button:hover, .game-menu-button.game-feedback { border-color: var(--accent); background: var(--accent-bg); }
 .game-control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .game-hint { color: var(--game-muted); font-size: var(--fs-xxs); line-height: 1.5; }
-.game-attention-row { margin-block-start: var(--sp-4); }
-.game-attention-row > .game-hint { margin: 0; }
+.game-attention-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-5); margin-block-start: var(--sp-4); padding-block-start: var(--sp-4); border-block-start: 1px solid var(--game-line); }
+.game-attention-row > .game-events { justify-self: end; margin: 0; }
+.game-attention-row > .game-hint { grid-column: 1 / -1; margin: 0; }
+.game-attention.is-previewing { box-shadow: 0 0 0 2px color-mix(in srgb, var(--game-text) 35%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .game-attention.is-previewing { animation: game-attention-pulse var(--attention-period) ease-in-out infinite; }
+  @keyframes game-attention-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 transparent; }
+    35% { box-shadow: 0 0 10px 3px color-mix(in srgb, var(--game-text) 40%, transparent); }
+  }
+}
 .game-hold, .game-drag-item { touch-action: none; }
 .game-hold-row { container-type: inline-size; }
 .game-hold-row > .game-hint { text-align: end; }
@@ -2992,7 +3001,7 @@ dialog h2{color:var(--text-strong)}
   'use strict';
   let instance = 0;
 
-  function mount(container, { emit, isEditing = () => false, onLayout = () => {} }) {
+  function mount(container, { emit, stop = () => {}, isEditing = () => false, onLayout = () => {} }) {
     const uid = `game-${++instance}`;
     const abort = new AbortController();
     const signal = abort.signal;
@@ -3008,15 +3017,16 @@ dialog h2{color:var(--text-strong)}
         <button type="button" class="game-menu-button game-start-button" data-action="start" data-hover="ui_start_hover">Boot screen action</button>
       </section>
       <section class="game-section">
-        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_button_attention', 'Attention'], ['ui_back_click', 'Back']])}
+        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_back_click', 'Back']])}
         <div class="game-action-grid">
           <button type="button" class="game-button game-button--neutral" data-action="button-click" data-hover="ui_button_hover">Just btn</button>
           <button type="button" class="game-button game-unavailable" aria-disabled="true" data-action="button-disabled" data-hover="ui_button_hover" title="Click to test the disabled action sound">Disabled btn</button>
           <button type="button" class="game-button" data-action="back" data-hover="ui_button_hover">Back btn</button>
         </div>
-        <div class="game-control-row game-attention-row">
-          <button type="button" class="game-button game-primary game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention</button>
-          <p class="game-hint" id="${uid}-attention-hint">Hover to preview. In a game, the sound plays once when a button starts flashing to draw attention.</p>
+        <div class="game-attention-row">
+          <button type="button" class="game-button game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention btn</button>
+          ${ports([['ui_button_attention', 'Attention']])}
+          <p class="game-hint" id="${uid}-attention-hint">Hover to preview the repeating sound. In a game, it plays once when a button starts flashing to draw attention.</p>
         </div>
       </section>
       <section class="game-section">
@@ -3105,9 +3115,33 @@ dialog h2{color:var(--text-strong)}
     for (const button of $$('[data-hover]')) {
       listen(button, 'pointerenter', () => send(button.dataset.hover));
     }
-    listen($('.game-attention'), 'pointerenter', (event) => {
-      if (event.pointerType !== 'touch' && event.buttons === 0) send('ui_button_attention');
+    const attention = $('.game-attention');
+    const attentionEvent = 'ui_button_attention';
+    const attentionInterval = 1500;
+    let attentionPointer = null;
+    let attentionTimer;
+    attention.style.setProperty('--attention-period', `${attentionInterval}ms`);
+
+    function stopAttention() {
+      if (attentionPointer === null) return;
+      attentionPointer = null;
+      clearInterval(attentionTimer);
+      attention.classList.remove('is-previewing');
+      stop(attentionEvent);
+    }
+    listen(attention, 'pointerenter', (event) => {
+      if (event.pointerType === 'touch' || event.buttons !== 0 || attentionPointer !== null || isEditing()) return;
+      attentionPointer = event.pointerId;
+      attention.classList.add('is-previewing');
+      send(attentionEvent);
+      attentionTimer = setInterval(() => send(attentionEvent), attentionInterval);
     });
+    for (const type of ['pointerleave', 'pointercancel']) {
+      listen(attention, type, (event) => {
+        if (event.pointerId === attentionPointer) stopAttention();
+      });
+    }
+    listen(document, 'visibilitychange', () => { if (document.hidden) stopAttention(); });
 
     const dialog = $('.game-dialog');
     listen(dialog, 'close', () => {
@@ -3442,17 +3476,19 @@ dialog h2{color:var(--text-strong)}
     listen(dragArea, 'focusout', (event) => {
       if (!dragArea.contains(event.relatedTarget)) finishDrag();
     });
-    listen(window, 'blur', () => { finishHold(); finishDrag(); });
+    listen(window, 'blur', () => { stopAttention(); finishHold(); finishDrag(); });
 
-    onLayout();
-    return () => {
+    function destroy() {
+      stopAttention();
       abort.abort();
       cancelAnimationFrame(holdFrame);
       if (dialog.open) dialog.close();
       if (nativePopover && selectOpen) optionList.hidePopover();
       for (const timer of timers) clearTimeout(timer);
       container.replaceChildren();
-    };
+    }
+    onLayout();
+    return { stopAttention, destroy };
   }
 
   globalThis.SFXStand = { mount };
@@ -4542,7 +4578,7 @@ dialog h2{color:var(--text-strong)}
     }
     return null;
   }
-  SFXStand.mount($('#game-host'), { emit, isEditing, onLayout: scheduleWires });
+  const stand = SFXStand.mount($('#game-host'), { emit, stop: player.stop, isEditing, onLayout: scheduleWires });
   const game = SFXGame.create($('#play-host'), { onEvent: emit, onVolume: value => player.setVolume(value) });
   renderSlots();
 
@@ -5265,7 +5301,7 @@ dialog h2{color:var(--text-strong)}
     $('#mute').setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
     $('#mute').title = muted ? 'Unmute audio' : 'Mute audio';
   });
-  $('#stop-all').addEventListener('click', () => { stopPreview(); player.stopAll(); });
+  $('#stop-all').addEventListener('click', () => { stand.stopAttention(); stopPreview(); player.stopAll(); });
 
   function renderExport() {
     const tbody = $('#export-rows');
@@ -5362,7 +5398,7 @@ dialog h2{color:var(--text-strong)}
     if (gesture?.type === 'pan') finishGesture({ pointerId: gesture.pointerId }, true);
     clearSpacePan();
     hideCardInfo();
-    if (view !== 'stand') cancelAudition();
+    if (view !== 'stand') { stand.stopAttention(); cancelAudition(); }
     if (activeView === 'game' && view !== 'game') { stopPreview(); player.stopAll(); }
     activeView = view;
     cancelWire();
@@ -5558,7 +5594,10 @@ dialog h2{color:var(--text-strong)}
   }
   SFXPanels.mount({
     onBeforeChange() { layoutEditing = true; cancelWire(); },
-    onLayout() { layoutEditing = false; updateCanvasSize(); scheduleWires(); }
+    onLayout() {
+      if ($('.panel--game').hidden) stand.stopAttention();
+      layoutEditing = false; updateCanvasSize(); scheduleWires();
+    }
   });
   void initialize();
 })();

@@ -2,7 +2,7 @@
   'use strict';
   let instance = 0;
 
-  function mount(container, { emit, isEditing = () => false, onLayout = () => {} }) {
+  function mount(container, { emit, stop = () => {}, isEditing = () => false, onLayout = () => {} }) {
     const uid = `game-${++instance}`;
     const abort = new AbortController();
     const signal = abort.signal;
@@ -18,15 +18,16 @@
         <button type="button" class="game-menu-button game-start-button" data-action="start" data-hover="ui_start_hover">Boot screen action</button>
       </section>
       <section class="game-section">
-        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_button_attention', 'Attention'], ['ui_back_click', 'Back']])}
+        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_back_click', 'Back']])}
         <div class="game-action-grid">
           <button type="button" class="game-button game-button--neutral" data-action="button-click" data-hover="ui_button_hover">Just btn</button>
           <button type="button" class="game-button game-unavailable" aria-disabled="true" data-action="button-disabled" data-hover="ui_button_hover" title="Click to test the disabled action sound">Disabled btn</button>
           <button type="button" class="game-button" data-action="back" data-hover="ui_button_hover">Back btn</button>
         </div>
-        <div class="game-control-row game-attention-row">
-          <button type="button" class="game-button game-primary game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention</button>
-          <p class="game-hint" id="${uid}-attention-hint">Hover to preview. In a game, the sound plays once when a button starts flashing to draw attention.</p>
+        <div class="game-attention-row">
+          <button type="button" class="game-button game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention btn</button>
+          ${ports([['ui_button_attention', 'Attention']])}
+          <p class="game-hint" id="${uid}-attention-hint">Hover to preview the repeating sound. In a game, it plays once when a button starts flashing to draw attention.</p>
         </div>
       </section>
       <section class="game-section">
@@ -115,9 +116,33 @@
     for (const button of $$('[data-hover]')) {
       listen(button, 'pointerenter', () => send(button.dataset.hover));
     }
-    listen($('.game-attention'), 'pointerenter', (event) => {
-      if (event.pointerType !== 'touch' && event.buttons === 0) send('ui_button_attention');
+    const attention = $('.game-attention');
+    const attentionEvent = 'ui_button_attention';
+    const attentionInterval = 1500;
+    let attentionPointer = null;
+    let attentionTimer;
+    attention.style.setProperty('--attention-period', `${attentionInterval}ms`);
+
+    function stopAttention() {
+      if (attentionPointer === null) return;
+      attentionPointer = null;
+      clearInterval(attentionTimer);
+      attention.classList.remove('is-previewing');
+      stop(attentionEvent);
+    }
+    listen(attention, 'pointerenter', (event) => {
+      if (event.pointerType === 'touch' || event.buttons !== 0 || attentionPointer !== null || isEditing()) return;
+      attentionPointer = event.pointerId;
+      attention.classList.add('is-previewing');
+      send(attentionEvent);
+      attentionTimer = setInterval(() => send(attentionEvent), attentionInterval);
     });
+    for (const type of ['pointerleave', 'pointercancel']) {
+      listen(attention, type, (event) => {
+        if (event.pointerId === attentionPointer) stopAttention();
+      });
+    }
+    listen(document, 'visibilitychange', () => { if (document.hidden) stopAttention(); });
 
     const dialog = $('.game-dialog');
     listen(dialog, 'close', () => {
@@ -452,17 +477,19 @@
     listen(dragArea, 'focusout', (event) => {
       if (!dragArea.contains(event.relatedTarget)) finishDrag();
     });
-    listen(window, 'blur', () => { finishHold(); finishDrag(); });
+    listen(window, 'blur', () => { stopAttention(); finishHold(); finishDrag(); });
 
-    onLayout();
-    return () => {
+    function destroy() {
+      stopAttention();
       abort.abort();
       cancelAnimationFrame(holdFrame);
       if (dialog.open) dialog.close();
       if (nativePopover && selectOpen) optionList.hidePopover();
       for (const timer of timers) clearTimeout(timer);
       container.replaceChildren();
-    };
+    }
+    onLayout();
+    return { stopAttention, destroy };
   }
 
   globalThis.SFXStand = { mount };

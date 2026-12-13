@@ -724,6 +724,41 @@ test('bundle audio, CSV and versioned manifest describe one snapshot including e
   expect(downloads).toEqual([]);
 });
 
+test('Attention stops active Web Audio on pointer exit and when leaving Playground', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    window.__attentionStops = 0;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      window.__attentionStops++;
+      return stop.apply(this, args);
+    };
+  });
+  await open(page);
+  const sample = audio('attention.wav', 8);
+  await importAudio(page, [sample]);
+  await assign(page, sample.name, 'ui_button_attention');
+  const button = page.getByRole('button', { name: 'Attention btn', exact: true });
+  const starts = () => page.evaluate(() => window.__group12Starts.length);
+  const stops = () => page.evaluate(() => window.__attentionStops);
+
+  await button.hover();
+  await expect.poll(starts).toBe(1);
+  await page.clock.runFor(1500);
+  await expect.poll(starts).toBe(2);
+  await page.mouse.move(0, 0);
+  expect(await stops()).toBe(2);
+  await page.clock.runFor(3000);
+  expect(await starts()).toBe(2);
+
+  await button.hover();
+  await expect.poll(starts).toBe(3);
+  await page.getByRole('button', { name: 'Export', exact: true }).press('Enter');
+  expect(await stops()).toBe(3);
+  await page.clock.runFor(3000);
+  expect(await starts()).toBe(3);
+});
+
 test('Attention, Focus Move, Hold and drag events play offline and survive project save, restore and bundle export', async ({ page, browser }) => {
   const ids = [
     'ui_button_attention', 'ui_focus_move', 'ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_hold_cancel',
@@ -747,8 +782,9 @@ test('Attention, Focus Move, Hold and drag events play offline and survive proje
 
   const hold = page.getByRole('button', { name: 'Hold to confirm' });
   const item = page.getByRole('button', { name: 'Item', exact: true });
-  await page.getByRole('button', { name: 'Attention', exact: true }).hover();
+  await page.getByRole('button', { name: 'Attention btn', exact: true }).hover();
   await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(1);
+  await page.mouse.move(0, 0);
   await page.getByRole('button', { name: 'Menu item 1' }).press('ArrowDown');
   await hold.press('Space');
   await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(4);

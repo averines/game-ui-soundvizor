@@ -11,8 +11,11 @@ async function mountStand(page, nativePopover = true) {
   await page.addScriptTag({ path: path.join(__dirname, '../src/stand.js') });
   await page.evaluate(() => {
     window.events = [];
+    window.stoppedEvents = [];
     window.editing = false;
-    SFXStand.mount(document.querySelector('main'), { emit: id => events.push(id), isEditing: () => editing });
+    window.stand = SFXStand.mount(document.querySelector('main'), {
+      emit: id => events.push(id), stop: id => stoppedEvents.push(id), isEditing: () => editing
+    });
   });
 }
 
@@ -52,28 +55,53 @@ async function emulatedTouch(page) {
   return (type, point) => session.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
 }
 
-test('Attention previews once per hover and activation only plays the ordinary click', async ({ page }) => {
+test('Attention has its own row and previews only while hovered', async ({ page }) => {
   await page.clock.install();
   await mountStand(page);
-  const attention = page.getByRole('button', { name: 'Attention', exact: true });
-  const attentionEvents = () => page.evaluate(() => events.filter(event => event === 'ui_button_attention'));
+  const attention = page.getByRole('button', { name: 'Attention btn', exact: true });
+  const back = page.getByRole('button', { name: 'Back btn', exact: true });
+  const row = page.locator('.game-attention-row');
+  const port = row.getByRole('button', { name: 'Assign: Attention', exact: true });
+  const plays = () => page.evaluate(() => events.filter(event => event === 'ui_button_attention').length);
+  const stops = () => page.evaluate(() => stoppedEvents);
+  await expect(attention).toHaveCSS('background-color', await back.evaluate(button => getComputedStyle(button).backgroundColor));
+  await expect(row).toHaveCSS('border-top-width', '1px');
+  await expect(page.locator('.game-section-heading').getByRole('button', { name: 'Assign: Attention', exact: true })).toHaveCount(0);
+  const buttonPoint = await center(attention);
+  const portPoint = await center(port);
+  expect(portPoint.x).toBeGreaterThan(buttonPoint.x);
+  expect(portPoint.y).toBeCloseTo(buttonPoint.y, 0);
   await expect(attention).toHaveAccessibleDescription(/Hover to preview.*when a button starts flashing/);
   await attention.press('Enter');
   const touch = await emulatedTouch(page);
   await touch('touchStart', await center(attention));
   await touch('touchEnd');
   expect(await page.evaluate(() => events)).toEqual(['ui_button_click', 'ui_button_click']);
-  await page.clock.fastForward(5000);
-  expect(await attentionEvents()).toEqual([]);
+  await page.clock.runFor(3000);
+  expect(await plays()).toBe(0);
 
   await page.mouse.move(0, 0);
   await attention.hover();
+  await expect(attention).toHaveCSS('animation-name', 'game-attention-pulse');
+  expect(await plays()).toBe(1);
   await attention.click();
-  await page.clock.fastForward(5000);
-  expect(await attentionEvents()).toEqual(['ui_button_attention']);
+  await page.clock.runFor(3000);
+  expect(await plays()).toBe(3);
   await page.mouse.move(0, 0);
+  await expect(attention).toHaveCSS('animation-name', 'none');
+  await expect(attention).toHaveCSS('box-shadow', 'none');
+  expect(await stops()).toEqual(['ui_button_attention']);
+  await page.clock.runFor(3000);
+  expect(await plays()).toBe(3);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await attention.hover();
-  expect(await attentionEvents()).toEqual(['ui_button_attention', 'ui_button_attention']);
+  await expect(attention).toHaveCSS('animation-name', 'none');
+  expect(await plays()).toBe(4);
+  await page.evaluate(() => stand.destroy());
+  await page.clock.runFor(3000);
+  expect(await plays()).toBe(4);
+  expect(await stops()).toEqual(['ui_button_attention', 'ui_button_attention']);
 });
 
 test('Hold follows Buttons and Drag & Drop follows Scrolling in Playground', async ({ page }) => {
@@ -327,7 +355,7 @@ test('stand routes avoid labels and assigning or hiding wires never shifts its l
     const baseLayout = await layout();
     await page.locator('.game-stand .port').evaluateAll(ports => ports.forEach(port => port.classList.add('is-connected')));
     const geometry = await page.locator('.game-stand').evaluate(root => {
-      const obstacles = [...root.querySelectorAll('.game-event > span, .game-heading, .game-start-button, .game-action-grid > .game-button, .game-menu-button, .game-control-row, .game-tabs, .game-check, .game-select-trigger, .game-range, .game-scroll, .game-action-grid > div > .game-button')]
+      const obstacles = [...root.querySelectorAll('.game-event > span, .game-heading, .game-start-button, .game-action-grid > .game-button, .game-attention-row > .game-button, .game-attention-row > .game-hint, .game-menu-button, .game-control-row, .game-tabs, .game-check, .game-select-trigger, .game-range, .game-scroll, .game-action-grid > div > .game-button')]
         .map(element => ({ text: element.textContent.trim(), box: element.getBoundingClientRect() }))
         .filter(({ box }) => box.width && box.height);
       const right = root.getBoundingClientRect().right + 6;

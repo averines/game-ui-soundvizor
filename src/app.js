@@ -867,7 +867,7 @@
     }
     return null;
   }
-  SFXStand.mount($('#game-host'), { emit, isEditing, onLayout: scheduleWires });
+  const stand = SFXStand.mount($('#game-host'), { emit, stop: player.stop, isEditing, onLayout: scheduleWires });
   const game = SFXGame.create($('#play-host'), { onEvent: emit, onVolume: value => player.setVolume(value) });
   renderSlots();
 
@@ -1590,7 +1590,7 @@
     $('#mute').setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
     $('#mute').title = muted ? 'Unmute audio' : 'Mute audio';
   });
-  $('#stop-all').addEventListener('click', () => { stopPreview(); player.stopAll(); });
+  $('#stop-all').addEventListener('click', () => { stand.stopAttention(); stopPreview(); player.stopAll(); });
 
   function renderExport() {
     const tbody = $('#export-rows');
@@ -1687,7 +1687,7 @@
     if (gesture?.type === 'pan') finishGesture({ pointerId: gesture.pointerId }, true);
     clearSpacePan();
     hideCardInfo();
-    if (view !== 'stand') cancelAudition();
+    if (view !== 'stand') { stand.stopAttention(); cancelAudition(); }
     if (activeView === 'game' && view !== 'game') { stopPreview(); player.stopAll(); }
     activeView = view;
     cancelWire();
@@ -1883,7 +1883,10 @@
   }
   SFXPanels.mount({
     onBeforeChange() { layoutEditing = true; cancelWire(); },
-    onLayout() { layoutEditing = false; updateCanvasSize(); scheduleWires(); }
+    onLayout() {
+      if ($('.panel--game').hidden) stand.stopAttention();
+      layoutEditing = false; updateCanvasSize(); scheduleWires();
+    }
   });
   void initialize();
 })();
