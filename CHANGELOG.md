@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Use the workspace font stacks throughout Game and Playground.
+- Keep the error border visible when hovering an invalid export filename.
+
 ## 1.1.0 - 2026-12-13
 
 - Add 8 assignable sound events for keyboard focus, press and hold, and drag
