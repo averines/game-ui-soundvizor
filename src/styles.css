@@ -72,6 +72,8 @@
 
 .selection-box{position:absolute;z-index:23;pointer-events:none;border:1px solid var(--accent);background:var(--accent-bg)}
 .sound-canvas{touch-action:none;background-image:radial-gradient(circle at var(--sound-grid-origin) var(--sound-grid-origin),#222227 1px,transparent 1px);background-size:var(--sound-grid-x) var(--sound-grid-y);background-position:0 0}
+.wires .wire-bundle{opacity:.68}
+.wires .wire-bundle.is-selected,.wires .wire-bundle path{opacity:1}
 :is(#wire-toggle,#snap-toggle){padding:var(--sp-1);color:var(--muted)}
 :is(#wire-toggle,#snap-toggle)[aria-pressed=true]{color:var(--accent)}
 .is-dragging-card .sound-card__header{cursor:grabbing}

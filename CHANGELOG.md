@@ -11,6 +11,7 @@
 - Display sound card filenames in regular weight.
 - Show expedition log entries in the Playground Scrolling demo.
 - Open event context menus from Events and Playground to disconnect a sound or keep the event silent.
+- Follow shared wire routes from sound cards to their branches beside Events.
 
 ## 1.1.0 - 2026-12-13
 

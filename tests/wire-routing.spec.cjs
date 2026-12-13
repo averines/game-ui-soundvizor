@@ -7,8 +7,9 @@ const menuIds = ['ui_menu_hover', 'ui_menu_click'];
 const buttonIds = ['ui_button_hover', 'ui_button_click', 'ui_button_disabled_click', 'ui_back_click'];
 const source = page => page.locator('.sound-card .port--output');
 const standPort = (page, id) => page.locator(`#game-host .port--input[data-event="${id}"]`);
+const listPort = (page, id) => page.locator(`#slot-list .port--input[data-event="${id}"]`);
 
-function audio() {
+function audio(name = 'routing.wav', period = 8) {
   const samples = 2646;
   const buffer = Buffer.alloc(44 + samples * 2);
   buffer.write('RIFF'); buffer.writeUInt32LE(buffer.length - 8, 4);
@@ -17,8 +18,8 @@ function audio() {
   buffer.writeUInt32LE(22050, 24); buffer.writeUInt32LE(44100, 28);
   buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34);
   buffer.write('data', 36); buffer.writeUInt32LE(samples * 2, 40);
-  for (let i = 0; i < samples; i++) buffer.writeInt16LE(Math.round(Math.sin(i / 8) * 8000), 44 + i * 2);
-  return { name: 'routing.wav', mimeType: 'audio/wav', buffer };
+  for (let i = 0; i < samples; i++) buffer.writeInt16LE(Math.round(Math.sin(i / period) * 8000), 44 + i * 2);
+  return { name, mimeType: 'audio/wav', buffer };
 }
 
 async function open(page, ids, { wrapEvents = false } = {}) {
@@ -118,7 +119,7 @@ async function expectRouting(page, ids, area = 'stand') {
       expect(v[1]).toBeCloseTo(snapshot.from.y, 1);
       expect(v.at(-2)).toBeCloseTo(input.x, 1);
       expect(v.at(-1)).toBeCloseTo(input.y, 1);
-      if (area === 'list') { expect(wire.commands).toEqual(['M', 'C']); expect(wire.clip).toBeNull(); continue; }
+      if (area === 'list') { expect(wire.clip).toBeNull(); continue; }
       expect(wire.commands).toEqual(['M', 'C', 'L', 'L']);
       expect(wire.clip).toBe('url(#stand-wire-clip)');
       for (const x of [v[0], v[2], v[4], v[6]]) expect(x).toBeGreaterThanOrEqual(snapshot.gate - 0.8);
@@ -175,4 +176,89 @@ test('routing and endpoint counts survive resize, scrolling and panel fallback w
   await page.getByRole('button', { name: 'Show playground', exact: true }).click();
   await expectRouting(page, ids);
   expect(await page.evaluate(async () => (await SFXMedia.createStore().load()).assignments)).toEqual(assignments);
+});
+
+test('Events wires share a long approach, split beside the panel, and keep sounds on separate tracks', async ({ page }) => {
+  const first = ['ui_start_hover', 'ui_menu_hover', 'ui_button_hover'];
+  const second = ['ui_start_click', 'ui_menu_click', 'ui_button_click'];
+  await page.goto(appUrl);
+  await expect(page.locator('#add-files')).toBeEnabled();
+  await page.getByRole('button', { name: 'Hide playground', exact: true }).click();
+  await page.locator('#file-input').setInputFiles([audio(), audio('alternate.wav', 12)]);
+  await expect(source(page)).toHaveCount(2);
+  await expect(page.locator('body')).toHaveAttribute('data-save-state', 'saved');
+
+  const field = await page.locator('#sound-viewport').boundingBox();
+  async function moveCard(index, left, top) {
+    const header = page.locator('.sound-card__header').nth(index);
+    const box = await header.boundingBox();
+    await page.mouse.move(box.x + 30, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(field.x + left + 40, field.y + top + 20, { steps: 10 });
+    await page.mouse.up();
+  }
+  await moveCard(0, 40, 390);
+  await moveCard(1, 420, 390);
+  for (const [index, ids] of [first, second].entries()) {
+    for (const id of ids) {
+      await source(page).nth(index).press('Enter');
+      await listPort(page, id).press('Enter');
+      await expect(listPort(page, id)).toHaveClass(/is-connected/);
+    }
+  }
+  await page.locator('#slot-list').evaluate(list => { list.scrollTop = 0; });
+  const wires = page.locator('#wires path[data-event]');
+  await expect(wires).toHaveCount(6);
+
+  async function expectTracks() {
+    await expect(async () => {
+      const routes = await wires.evaluateAll((paths, firstIds) => {
+        const [left, right] = Array.from(document.querySelectorAll('.sound-card'), card => {
+          const output = card.querySelector('.port--output').getBoundingClientRect();
+          return { bounds: card.getBoundingClientRect(), x: output.x + output.width / 2, y: output.y + output.height / 2 };
+        });
+        return paths.map(wire => {
+          const id = wire.dataset.event;
+          const fromLeft = firstIds.includes(id);
+          const output = fromLeft ? left : right;
+          const length = wire.getTotalLength();
+          const points = Array.from({ length: Math.ceil(length) + 1 }, (_, step) => {
+            const point = wire.getPointAtLength(Math.min(length, step));
+            return { x: point.x, y: point.y };
+          });
+          const start = points[0], end = points.at(-1);
+          const input = document.querySelector(`#slot-list [data-event="${id}"].port`).getBoundingClientRect();
+          const levels = [.25, .6].map(ratio => points.find(point => point.x >= right.x + (end.x - right.x) * ratio).y);
+          const track = points.find((point, index) => index > 20 && point.x > end.x - 150 &&
+            Math.abs(point.x - points[index - 20].x) < .05 && Math.abs(point.y - points[index - 20].y) > 18);
+          const { left: minX, right: maxX, top, bottom } = right.bounds;
+          const crossesCard = fromLeft && points.some(({ x, y }) => x > minX && x < maxX && y > top && y < bottom);
+          return { id, start, end, output: { x: output.x, y: output.y }, input: { x: input.x + input.width / 2, y: input.y + input.height / 2 }, levels, track, crossesCard };
+        });
+      }, first);
+      const tracks = [first, second].map(ids => {
+        const bundle = routes.filter(route => ids.includes(route.id));
+        expect(bundle).toHaveLength(3);
+        for (const route of bundle) {
+          expect(route.start.x).toBeCloseTo(route.output.x, 1);
+          expect(route.start.y).toBeCloseTo(route.output.y, 1);
+          expect(route.end.x).toBeCloseTo(route.input.x, 1);
+          expect(route.end.y).toBeCloseTo(route.input.y, 1);
+          expect(route.levels).toEqual(bundle[0].levels);
+          expect(route.crossesCard).toBe(false);
+          expect(route.track).toBeDefined();
+          expect(route.track.x).toBeCloseTo(bundle[0].track.x, 1);
+        }
+        return bundle[0];
+      });
+      expect(Math.abs(tracks[0].track.x - tracks[1].track.x)).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(tracks[0].levels[0] - tracks[1].levels[0])).toBeGreaterThanOrEqual(6);
+    }).toPass({ timeout: 2500 });
+  }
+
+  await expectTracks();
+  const before = await source(page).nth(1).boundingBox();
+  await moveCard(1, 420, 500);
+  expect((await source(page).nth(1).boundingBox()).y).toBeGreaterThan(before.y + 80);
+  await expectTracks();
 });

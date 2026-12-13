@@ -1382,6 +1382,47 @@
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     return point.y < Math.max(0, bounds.top) || point.y > Math.min(innerHeight, bounds.bottom) ? point : null;
   }
+  function layoutListWires(bundles) {
+    if (!bundles.length) return bundles;
+    const field = viewport.getBoundingClientRect();
+    const cards = Array.from(cardElements, ([id, node]) => ({ id, bounds: node.getBoundingClientRect() }))
+      .filter(({ bounds }) => bounds.width && bounds.bottom > field.top && bounds.top < field.bottom);
+    const right = Math.min(field.right + 4, bundles[0].wires[0].point.x - 12);
+    const spacing = Math.min(12, Math.min(126, field.width / 3) / Math.max(1, bundles.length - 1));
+    const top = Math.max(0, field.top) + 4;
+    const bottom = Math.min(innerHeight, field.bottom) - 4;
+    const approaches = [];
+    return bundles.sort((a, b) => b.from.x - a.from.x || a.from.y - b.from.y).map((bundle, index) => {
+      const { from } = bundle;
+      // Give cards next to the panel first use of the tracks, compressing the
+      // spacing if their outputs leave little room for a turn.
+      const clearance = (right - from.x) * (bundles.length - index) / (bundles.length + 1);
+      const x = Math.max(right - index * spacing, from.x + clearance);
+      const obstacles = cards.filter(({ id, bounds }) => id !== bundle.soundId && bounds.left < x && bounds.right > from.x)
+        .map(({ bounds }) => bounds);
+      const blocked = obstacles.map(card => ({ top: card.top - 5, bottom: card.bottom + 5 }));
+      blocked.push(...approaches.filter(approach => approach.right > from.x && approach.left < x)
+        .map(approach => ({ top: approach.y - 8, bottom: approach.y + 8 })));
+      const candidates = [from.y, ...blocked.flatMap(band => [band.top, band.bottom])];
+      const y = candidates.filter(y => y >= top && y <= bottom && blocked.every(band => y <= band.top || y >= band.bottom))
+        .sort((a, b) => Math.abs(a - from.y) - Math.abs(b - from.y))[0] ?? from.y;
+      const lead = Math.min(from.x + 18, (from.x + x) / 2,
+        ...obstacles.filter(card => card.left > from.x).map(card => card.left));
+      approaches.push({ left: from.x, right: x, y });
+      return { ...bundle, track: { x, y, lead } };
+    });
+  }
+  function listWirePath(from, to, { x, y, lead }) {
+    let d = `M${from.x},${from.y}`;
+    if (y !== from.y) {
+      const middle = (from.x + lead) / 2;
+      d += ` C${middle},${from.y} ${middle},${y} ${lead},${y}`;
+    }
+    if (to.y === y) return `${d} L${to.x},${to.y}`;
+    const radius = Math.max(0, Math.min(8, x - (y === from.y ? from.x : lead), to.x - x, Math.abs(to.y - y) / 2));
+    const turn = Math.sign(to.y - y) * radius;
+    return `${d} L${x - radius},${y} Q${x},${y} ${x},${y + turn} L${x},${to.y - turn} Q${x},${to.y} ${x + radius},${to.y} L${to.x},${to.y}`;
+  }
   function drawWires() {
     wireFrame = null;
     const svg = $('#wires');
@@ -1421,9 +1462,14 @@
       }
       definitions.append(standClip); svg.prepend(definitions);
     }
-    function path(from, to, color, selected = false, pending = false, port = null, offscreen = false) {
+    function path(from, to, color, { selected = false, pending = false, port, offscreen = false, track, layer = svg } = {}) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      if (port?.closest('#game-host')) {
+      if (track) {
+        line.setAttribute('d', listWirePath(from, to, track));
+        if (offscreen) {
+          clipListWire(); line.setAttribute('clip-path', 'url(#list-wire-clip)');
+        }
+      } else if (port) {
         // Descending lanes nest the leftmost wire below wires from ports to its right.
         const row = Array.from(document.querySelectorAll('#game-host .port--input')).map(node => ({ node, bounds: node.getBoundingClientRect() }))
           .filter(({ bounds }) => bounds.height && Math.abs(bounds.y + bounds.height / 2 - to.y) < 1)
@@ -1439,18 +1485,15 @@
         const direction = to.x >= from.x ? 1 : -1;
         const curve = Math.min(180, Math.max(60, Math.abs(to.x - from.x) * .45));
         line.setAttribute('d', `M${from.x},${from.y} C${from.x + direction * curve},${from.y} ${to.x - direction * curve},${to.y} ${to.x},${to.y}`);
-        if (offscreen && port?.closest('#slot-list')) {
-          clipListWire(); line.setAttribute('clip-path', 'url(#list-wire-clip)');
-        }
       }
       if (port) line.dataset.event = port.dataset.event;
       line.setAttribute('stroke', color);
       line.classList.toggle('is-selected', selected); line.classList.toggle('wire-preview', pending);
       line.classList.toggle('wire-offscreen', offscreen);
-      svg.append(line);
+      layer.append(line);
     }
+    const listBundles = new Map();
     if (state.wiresVisible) for (const [eventId, soundId] of Object.entries(state.assignments)) {
-      if (eventId === wireOriginEvent) continue;
       const sound = soundById(soundId);
       const from = centerVisible(cardElements.get(soundId)?.querySelector('.port--output'));
       if (!from || !sound) continue;
@@ -1460,16 +1503,34 @@
         const rank = port => (port.closest('#slot-list') ? 'list' : 'stand') === preferred ? 0 : 1;
         return rank(a) - rank(b);
       });
-      const target = candidates.map(port => ({ port, point: centerVisible(port) })).find(entry => entry.point);
-      if (target) path(from, target.point, soundColor(sound), selectedSounds.has(soundId), false, target.port);
-      else {
-        const hidden = candidates.map(port => ({ port, point: offscreenEndpoint(port) })).find(entry => entry.point);
-        if (hidden) path(from, hidden.point, soundColor(sound), selectedSounds.has(soundId), false, hidden.port, true);
+      const visible = candidates.map(port => ({ port, point: centerVisible(port) })).find(entry => entry.point);
+      const target = visible || candidates.map(port => ({ port, point: offscreenEndpoint(port) })).find(entry => entry.point);
+      if (!target) continue;
+      const { port, point } = target;
+      const color = soundColor(sound);
+      const selected = selectedSounds.has(soundId);
+      const offscreen = !visible;
+      if (port.closest('#slot-list')) {
+        if (!listBundles.has(soundId)) listBundles.set(soundId, { soundId, from, color, selected, wires: [] });
+        listBundles.get(soundId).wires.push({ port, point, offscreen });
+      } else if (eventId !== wireOriginEvent) {
+        path(from, point, color, { selected, port, offscreen });
       }
+    }
+    const bundles = layoutListWires(Array.from(listBundles.values()));
+    for (const { from, color, selected, wires, track } of bundles.sort((a, b) => a.selected - b.selected)) {
+      const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      layer.classList.add('wire-bundle');
+      layer.classList.toggle('is-selected', selected);
+      for (const { port, point, offscreen } of wires) {
+        // Keep the other routes in place while the original assignment follows the pointer.
+        if (port.dataset.event !== wireOriginEvent) path(from, point, color, { selected, port, offscreen, track, layer });
+      }
+      if (layer.childElementCount) svg.append(layer);
     }
     if (wireSound && wirePoint) {
       const from = centerVisible(cardElements.get(wireSound)?.querySelector('.port--output'));
-      if (from) path(from, wirePoint, soundColor(soundById(wireSound)), true, true);
+      if (from) path(from, wirePoint, soundColor(soundById(wireSound)), { selected: true, pending: true });
     }
   }
   document.addEventListener('scroll', scheduleWires, true);
