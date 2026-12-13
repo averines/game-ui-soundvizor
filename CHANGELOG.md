@@ -8,6 +8,7 @@
 - Cancel Playground drops onto the item's current slot.
 - Match the order of exported events to the Export table.
 - Find the shared Focus Move sound under Navigation, just after Main menu in Events.
+- Display sound card filenames in regular weight.
 
 ## 1.1.0 - 2026-12-13
 
