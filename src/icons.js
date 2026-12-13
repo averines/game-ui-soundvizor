@@ -1,5 +1,5 @@
 /*
- * cable, check, folder-open, plus, and save icons from Lucide: https://lucide.dev/icons/
+ * cable, check, folder-open, plus, save, and sword icons from Lucide: https://lucide.dev/icons/
  * ISC License
  * Copyright (c) 2026 Lucide Icons and Contributors
  *
@@ -58,6 +58,7 @@
     window: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     'lucide-check': '<path d="M20 6 9 17l-5-5"/>',
+    sword: '<path d="m11 19-6-6"/><path d="m5 21-2-2"/><path d="m8 16-4 4"/><path d="M9.5 17.5 20.414 6.586A2 2 0 0021 5.172V3h-2.172a2 2 0 00-1.414.586L6.5 14.5"/>',
     grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
     warning: '<path d="m12 3 10 18H2ZM12 9v4M12 17h.01"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -73,5 +74,10 @@
     template.innerHTML = markup(name);
     return template.content.firstElementChild;
   }
-  globalThis.SFXIcons = Object.freeze({ markup, create });
+  const notifications = Object.freeze({
+    info: '<svg class="game-notification-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6"/><path d="M8 7v4"/><circle cx="8" cy="4.7" r=".6" fill="currentColor" stroke="none"/></svg>',
+    success: markup('check'),
+    warning: markup('warning')
+  });
+  globalThis.SFXIcons = Object.freeze({ markup, create, notifications });
 })();

@@ -80,7 +80,7 @@
         <aside class="panel panel--events" aria-labelledby="events-heading"><div class="panel-heading"><h2 id="events-heading">Events</h2></div><div class="slot-list" id="slot-list"></div></aside>
       </div>
     </section>
-    <section id="game-view" hidden aria-label="Game"><div id="play-host"></div></section>
+    <section id="game-view" hidden aria-label="Game"><div id="play-host" style="--play-podium: url('/* APP_PODIUM */')"></div></section>
     <section id="export-view" hidden aria-label="Export"><p id="export-summary"></p><div class="export-table-wrap" role="region" aria-label="Sound export table" tabindex="0"><table class="export-table"><thead><tr><th scope="col">Event</th><th scope="col">Event key</th><th scope="col">Source file</th><th scope="col">Custom name</th><th scope="col">Output file</th><th scope="col">Status</th></tr></thead><tbody id="export-rows"></tbody></table></div></section>
   </main>
   <svg class="wires" id="wires" aria-hidden="true"></svg>
@@ -101,9 +101,12 @@
       <section data-help-view="game" hidden>
         <p>Test your shared sound assignments in a game-style menu and settings flow.</p>
         <ol>
-          <li>Select <strong>Play</strong>, then explore the main menu, <strong>New game</strong>, and <strong>Settings</strong>.</li>
+          <li>Select <strong>Press to play</strong>, then use the arrow keys to move through the menu and <kbd>Enter</kbd> or <kbd>Space</kbd> to activate a button.</li>
           <li>Use buttons, tabs, checkboxes, sliders, and scrolling lists to hear the sounds assigned in Playground.</li>
-          <li>In the scene, <strong>Read marker</strong> plays Info and <strong>Open gate</strong> plays Warning.</li>
+          <li>In <strong>Settings</strong>, use <kbd>↑</kbd> and <kbd>↓</kbd> to select a setting, <kbd>←</kbd> and <kbd>→</kbd> to adjust it, and <kbd>Q</kbd> and <kbd>E</kbd> to switch tabs.</li>
+          <li>Turn over the small cards with <strong>Open</strong> for Info and Warning. Use <strong>Hold to scan</strong> to reveal the reward card and play Success.</li>
+          <li>Open <strong>Inventory</strong> with its button or <kbd>I</kbd> to hear dialog sounds. Try moving an item to an empty or locked slot.</li>
+          <li>Expand <strong>Event log</strong> to see recent Game events and which audio files played.</li>
           <li>Press <kbd>Esc</kbd> to pause the scene, return from settings, or dismiss a dialog. Adjust <strong>UI volume</strong> to change actual playback volume.</li>
           <li>Return to <strong>Playground</strong> to change assignments, then come back to test them.</li>
         </ol>

@@ -46,7 +46,7 @@ async function open(page) {
   });
   await page.goto(appUrl);
   await expect(page.locator('#add-files')).toBeEnabled();
-  await expect(page.locator('#slot-list .event-slot')).toHaveCount(29);
+  await expect(page.locator('#slot-list .event-slot')).toHaveCount(37);
 }
 
 async function importAudio(page, files = [firstAudio, secondAudio, thirdAudio]) {
@@ -694,8 +694,8 @@ test('bundle audio, CSV and versioned manifest describe one snapshot including e
   expect(entries.get('audio/ui_start_hover.wav')).toEqual(firstAudio.buffer);
   const manifest = JSON.parse(entries.get('manifest.json').toString('utf8'));
   expect(manifest.schemaVersion).toBe(1);
-  expect(manifest.events).toHaveLength(29);
-  expect(new Set(manifest.events.map(event => event.eventId)).size).toBe(29);
+  expect(manifest.events).toHaveLength(37);
+  expect(new Set(manifest.events.map(event => event.eventId)).size).toBe(37);
   expect(manifest.events.find(event => event.eventId === 'ui_start_click')).toMatchObject({ status: 'ready', file: 'audio/custom-start.wav' });
   expect(manifest.events.find(event => event.eventId === 'ui_tab_select')).toMatchObject({ status: 'silent', file: null });
   expect(manifest.events.find(event => event.eventId === 'ui_button_click')).toMatchObject({ status: 'unassigned', file: null });
@@ -717,13 +717,96 @@ test('bundle audio, CSV and versioned manifest describe one snapshot including e
   expect(downloads).toEqual([]);
 });
 
+test('all eight new events play assigned audio offline and survive project save, restore and bundle export', async ({ page, browser }) => {
+  const ids = [
+    'ui_focus_move', 'ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_hold_cancel',
+    'ui_drag_start', 'ui_drop_valid', 'ui_drop_invalid'
+  ];
+  await page.context().setOffline(true);
+  await open(page);
+  const headings = await page.locator('#slot-list .slot-group-title').allTextContents();
+  expect(headings[headings.indexOf('Buttons') + 1]).toBe('Hold');
+  expect(headings[headings.indexOf('Scrolling') + 1]).toBe('Drag & Drop');
+  await importAudio(page, [firstAudio]);
+  for (const id of ids) {
+    await expect(page.locator(`#game-host .port--input[data-event="${id}"]`)).toHaveCount(1);
+    await assign(page, firstAudio.name, id);
+  }
+  await page.reload();
+  for (const id of ids) await expect(slot(page, id)).toContainText(firstAudio.name);
+
+  const hold = page.getByRole('button', { name: 'Hold to confirm' });
+  const item = page.getByRole('button', { name: 'Item', exact: true });
+  await page.getByRole('button', { name: 'Menu item 1' }).press('ArrowDown');
+  await hold.press('Space');
+  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(3);
+  await hold.focus();
+  await page.keyboard.down('Space');
+  await expect(hold).toHaveCSS('--hold-progress', '100%');
+  await page.keyboard.up('Space');
+  await item.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(9);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const sequence = [
+    'ui_focus_move', 'ui_hold_start', 'ui_hold_cancel',
+    'ui_hold_start', 'ui_hold_progress', 'ui_hold_complete',
+    'ui_drag_start', 'ui_focus_move', 'ui_drop_invalid', 'ui_drag_start', 'ui_drop_valid'
+  ];
+  expect(await page.evaluate(ids => window.__sfxEvents.filter(id => ids.includes(id)), ids)).toEqual(sequence);
+  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(sequence.length);
+
+  for (const [index, [slotId, label]] of [['start', 'Slot 1'], ['valid', 'Slot 2']].entries()) {
+    await item.press('Enter');
+    await expect(page.getByRole('button', { name: label, exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(`[data-drop="${slotId}"]`).getByRole('button', { name: 'Item', exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(sequence.length + (index + 1) * 2);
+  }
+
+  await page.locator('[data-view="export"]').click();
+  const names = Object.fromEntries(ids.map(id => [id, id.replace('ui_', 'game_')]));
+  for (const [id, name] of Object.entries(names)) {
+    const field = page.getByLabel(`Filename for ${id}`, { exact: true });
+    await field.fill(name);
+    await field.blur();
+  }
+  await saved(page);
+  const before = await state(page);
+  await page.locator('[data-view="stand"]').click();
+  const project = await download(page, page.locator('#save-project'), 'sfxproj');
+  const clean = await browser.newContext({ viewport: { width: 1500, height: 1050 }, offline: true });
+  try {
+    const restored = await clean.newPage();
+    await open(restored);
+    await restored.locator('#project-input').setInputFiles({ name: 'ui-events.sfxproj', mimeType: 'application/octet-stream', buffer: project });
+    for (const id of ids) await expect(slot(restored, id)).toContainText(firstAudio.name);
+    const after = await state(restored);
+    expect(after.assignments).toEqual(before.assignments);
+    expect(after.overrides).toEqual(names);
+    await restored.locator('[data-view="export"]').click();
+    const entries = zipEntries(await download(restored, restored.locator('#export-bundle'), 'zip'));
+    expect(entries.size).toBe(ids.length + 2);
+    const csvRows = entries.get('assignments.csv').toString('utf8').split(/\r?\n/);
+    const manifest = JSON.parse(entries.get('manifest.json').toString('utf8'));
+    for (const [id, name] of Object.entries(names)) {
+      const file = `audio/${name}.wav`;
+      expect(entries.get(file)).toEqual(firstAudio.buffer);
+      expect(csvRows.find(row => row.startsWith(`"${id}"`))).toContain(`,"${name}","${name}.wav","ready"`);
+      expect(manifest.events).toContainEqual({ eventId: id, status: 'ready', file });
+    }
+  } finally { await clean.close(); }
+});
+
 test('game settings scrolling plays the shared assigned movement and boundary sounds', async ({ page }) => {
   await open(page);
   await importAudio(page);
   await assign(page, firstAudio.name, 'ui_scroll_step');
   await assign(page, secondAudio.name, 'ui_scroll_boundary');
   await page.locator('[data-view="game"]').click();
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Press to play', exact: true }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.evaluate(() => { window.__group12Starts.length = 0; window.__sfxEvents.length = 0; });
   const panel = page.getByRole('tabpanel');
@@ -738,37 +821,355 @@ test('game settings scrolling plays the shared assigned movement and boundary so
   await expect.poll(() => page.evaluate(() => window.__group12Starts.some(start => Math.abs(start.duration - 0.24) < 0.01))).toBe(true);
 });
 
-test('game gate actions show messages and play the assigned Info and Warning sounds', async ({ page }) => {
+test('Game log clears when expanded and disables Clear until another event', async ({ page }) => {
+  await page.context().setOffline(true);
   await open(page);
-  await importAudio(page, [firstAudio, secondAudio]);
-  await assign(page, firstAudio.name, 'ui_notification_info');
-  await assign(page, secondAudio.name, 'ui_notification_warning');
   await page.locator('[data-view="game"]').click();
   const game = page.locator('#play-host');
-  await game.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  const log = game.locator('.play-log');
+  const summary = log.locator('summary');
+  const clear = log.getByRole('button', { name: 'Clear', exact: true });
+  await expect(clear).toBeVisible();
+  await expect(clear).toBeDisabled();
+
+  await summary.press('Enter');
+  await expect(clear).toBeHidden();
+  await game.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
+  await summary.press('Enter');
+  await expect(log.getByText('ui_start_click', { exact: true })).toBeVisible();
+  await expect(clear).toBeEnabled();
+  await clear.press('Enter');
+  await expect(summary).toBeFocused();
+  await expect(log).toHaveAttribute('open', '');
+  await expect(log.getByText('No events yet', { exact: true })).toBeVisible();
+  await expect(log.locator('li')).toHaveCount(0);
+  await expect(clear).toBeDisabled();
+
+  await game.getByRole('button', { name: 'Save game', exact: true }).press('Enter');
+  await expect(clear).toBeEnabled();
+  await expect(log.locator('code')).toHaveText('ui_button_disabled_click');
+  await clear.click();
+  await expect(log.locator('li')).toHaveCount(0);
+  await expect(clear).toBeDisabled();
+});
+
+test('Game log slides the ten latest events and truncates only long filenames', async ({ page }) => {
+  const eventId = 'ui_button_disabled_click';
+  const longFile = audio('disabled-button-sound-with-a-long-source-name-for-the-game-event-log.wav');
+  await page.context().setOffline(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await importAudio(page, [longFile]);
+  await assign(page, longFile.name, eventId);
+  await page.locator('[data-view="game"]').click();
+  await page.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
+  const save = page.getByRole('button', { name: 'Save game', exact: true });
+  const list = page.getByRole('list', { name: 'Recent game events' });
+  const rows = list.getByRole('listitem');
+  await save.press('Enter');
+  await save.evaluate(button => { for (let i = 0; i < 7; i++) button.click(); });
+  await expect(rows).toHaveCount(10);
+  await expect(rows.last()).toContainText('ui_start_click');
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const motion = await save.evaluate(button => {
+    const list = document.querySelector('.play-log ol');
+    const previous = list.firstElementChild;
+    const bottom = list.lastElementChild;
+    const before = previous.getBoundingClientRect().top;
+    button.click();
+    const [slide] = list.firstElementChild.getAnimations();
+    slide.pause();
+    slide.currentTime = slide.effect.getTiming().duration / 2;
+    const during = previous.getBoundingClientRect().top;
+    const edge = list.getBoundingClientRect().bottom;
+    const bottomRow = bottom.getBoundingClientRect();
+    const clipsLastRow = bottomRow.top < edge && edge < bottomRow.bottom;
+    slide.finish();
+    return { before, during, after: previous.getBoundingClientRect().top, clipsLastRow };
+  });
+  expect(motion.during).toBeGreaterThan(motion.before);
+  expect(motion.after).toBeGreaterThan(motion.during);
+  expect(motion.clipsLastRow).toBe(true);
+  const eventNames = list.locator('code');
+  await expect(eventNames).toHaveText([...Array(9).fill(eventId), 'ui_start_transition']);
+  await expect(list).toHaveCSS('overflow-y', 'clip');
+
+  const filename = rows.first().getByTitle(longFile.name);
+  await expect(filename).toHaveText(longFile.name);
+  await expect(filename).toHaveCSS('text-overflow', 'ellipsis');
+  for (const width of [1500, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const widths = await rows.first().evaluate(row => {
+      const [event, file] = row.children;
+      return { eventFits: event.scrollWidth <= event.clientWidth, fileClipped: file.scrollWidth > file.clientWidth,
+        eventWrap: getComputedStyle(event).whiteSpace, fileWrap: getComputedStyle(file).whiteSpace,
+        fileWidth: file.clientWidth };
+    });
+    expect(widths).toMatchObject({ eventFits: true, fileClipped: true, eventWrap: 'nowrap', fileWrap: 'nowrap' });
+    expect(widths.fileWidth).toBeGreaterThan(width === 1500 ? 300 : 60);
+  }
+  await save.evaluate(button => { for (let i = 0; i < 12; i++) button.click(); });
+  await expect(eventNames).toHaveText(Array(10).fill(eventId));
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+});
+
+test('Game plays all eight assigned WAVs and inventory dialog sounds offline and logs the files', async ({ page }) => {
+  const ids = [
+    'ui_focus_move', 'ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_hold_cancel',
+    'ui_drag_start', 'ui_drop_valid', 'ui_drop_invalid', 'ui_modal_open', 'ui_modal_close'
+  ];
+  const milliseconds = new Map(ids.map((id, index) => [id, 120 + index * 40]));
+  const files = ids.map(id => audio(`${id}.wav`, milliseconds.get(id) / 1000));
+  await page.context().setOffline(true);
+  await open(page);
+  await importAudio(page, files);
+  for (const [index, id] of ids.entries()) await assign(page, files[index].name, id);
+
+  const playView = page.locator('[data-view="game"]');
+  const standView = page.locator('[data-view="stand"]');
+  const game = page.locator('#play-host');
+  const cards = game.getByRole('region', { name: 'Loot cards' });
+  const scan = cards.getByRole('button', { name: 'Hold to scan' });
+  const openInventory = game.getByRole('button', { name: 'Inventory' });
+  const inventory = game.getByRole('dialog', { name: 'Inventory' });
+  const tonic = inventory.getByRole('button', { name: /^Healing tonic/ });
+  const original = inventory.getByRole('group', { name: /^Backpack slot 1,/ });
+  const log = game.locator('.play-log');
+  const logRows = log.locator('li');
+  const logFile = event => logRows.filter({ has: page.getByText(event, { exact: true }) }).first().locator('span');
+  const expected = [];
+  const started = () => page.evaluate(() => window.__group12Starts.map(({ duration }) => Math.round(duration * 1000)));
+  async function hear(...events) {
+    expected.push(...events.map(id => milliseconds.get(id)));
+    await expect.poll(started).toEqual(expected);
+    for (const event of events) await expect(logFile(event)).toHaveText(`${event}.wav`);
+  }
+
+  await playView.click();
+  await expect(log).toHaveAttribute('open', '');
+  await log.locator('summary').click();
+  await expect(log.locator('ol')).toBeHidden();
+  await game.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
+  await expect(logFile('ui_start_click')).toHaveText('—');
+  await page.keyboard.press('ArrowUp');
+  await game.getByRole('button', { name: 'Settings', exact: true }).hover();
+  expect(await started()).toEqual([]);
+  await page.keyboard.press('ArrowDown');
+  await hear('ui_focus_move');
+  await page.keyboard.press('ArrowUp');
+  await hear('ui_focus_move');
+  await page.keyboard.press('Enter');
+  await expect(cards).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(game.getByRole('button', { name: 'Resume game' })).toBeFocused();
+  await hear('ui_modal_open');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  await hear('ui_focus_move');
+  await page.keyboard.press('Escape');
+  await hear('ui_modal_close');
+
+  const time = Date.now();
+  await page.clock.install({ time });
+  await page.clock.pauseAt(time + 1000);
+  await scan.focus();
+  await page.keyboard.down('Enter');
+  await hear('ui_hold_start');
+  await page.keyboard.up('Enter');
+  await hear('ui_hold_cancel');
+  await page.keyboard.down('Space');
+  await hear('ui_hold_start');
+  await page.clock.runFor(550);
+  await hear('ui_hold_progress');
+  await page.clock.runFor(500);
+  await hear('ui_hold_complete');
+  await page.keyboard.up('Space');
+
+  await page.keyboard.press('i');
+  await hear('ui_modal_open');
+  for (const [arrow, destination] of [['ArrowRight', 2], ['ArrowLeft', 1], ['ArrowRight', 2], ['ArrowLeft', 1]]) {
+    await tonic.press('Enter');
+    await hear('ui_drag_start');
+    await page.keyboard.press(arrow);
+    await expect(inventory.getByRole('group', { name: new RegExp(`^Backpack slot ${destination},`) })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await hear('ui_drop_valid');
+    await expect(tonic).toBeFocused();
+  }
+  await tonic.press('Enter');
+  await hear('ui_drag_start');
+  for (const arrow of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
+    await page.keyboard.press(arrow);
+  }
+  await expect(inventory.getByRole('group', { name: 'Quick access slot 4, locked' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await hear('ui_drop_invalid');
+  await expect(original.getByRole('button', { name: /^Healing tonic/ })).toBeFocused();
+
+  await tonic.press('Enter');
+  await hear('ui_drag_start');
+  await page.keyboard.press('Escape');
+  await expect(inventory).toBeVisible();
+  await page.keyboard.press('Escape');
+  await hear('ui_modal_close');
+  await expect(inventory).toBeHidden();
+
+  async function leaveDuring(control, startEvent) {
+    const element = await control.elementHandle();
+    await element.evaluate(node => node.addEventListener('pointerdown', event => {
+      node.dataset.testPointer = event.pointerId;
+    }, { once: true }));
+    await control.hover();
+    await page.mouse.down();
+    await hear(startEvent);
+    const hasCapture = () => element.evaluate(node => node.hasPointerCapture(Number(node.dataset.testPointer)));
+    expect(await hasCapture()).toBe(true);
+    await standView.press('Enter');
+    await expect(game).toBeHidden();
+    expect(await hasCapture()).toBe(false);
+    await element.dispose();
+    await playView.press('Enter');
+    await page.mouse.up();
+    await page.clock.runFor(1200);
+    expect(await started()).toEqual(expected);
+  }
+  await leaveDuring(scan, 'ui_hold_start');
+  await openInventory.press('Enter');
+  await hear('ui_modal_open');
+  const item = await tonic.elementHandle();
+  await item.evaluate(node => node.addEventListener('pointerdown', event => {
+    node.dataset.testPointer = event.pointerId;
+  }, { once: true }));
+  await tonic.hover();
+  await page.mouse.down();
+  await hear('ui_drag_start');
+  const hasCapture = () => item.evaluate(node => node.hasPointerCapture(Number(node.dataset.testPointer)));
+  expect(await hasCapture()).toBe(true);
+  await inventory.getByRole('button', { name: 'Close' }).press('Enter');
+  await hear('ui_modal_close');
+  expect(await hasCapture()).toBe(false);
+  await item.dispose();
+  await page.mouse.up();
+
+  await standView.press('Enter');
+  await slot(page, 'ui_drop_invalid').locator('.event-slot__silence').click();
+  await expect(slot(page, 'ui_drop_invalid')).toContainText('Keep silent');
+  await playView.press('Enter');
+  await page.evaluate(() => { window.__sfxEvents.length = 0; });
+  await openInventory.press('Enter');
+  await hear('ui_modal_open');
+  await expect(original.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+  await tonic.press('Enter');
+  await hear('ui_drag_start');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(original.getByRole('button', { name: /^Healing tonic/ })).toBeFocused();
+  expect(await page.evaluate(() => window.__sfxEvents)).toContain('ui_drop_invalid');
+  await expect(logFile('ui_drop_invalid')).toHaveText('—');
+  expect(await started()).toEqual(expected);
+
+  await page.mouse.click(10, 10);
+  await hear('ui_modal_close');
+  await expect(inventory).toBeHidden();
+  await expect(log.locator('ol')).toBeHidden();
+  await log.locator('summary').press('Enter');
+  await expect(log.locator('ol')).toBeVisible();
+  await expect(logFile('ui_modal_close')).toBeVisible();
+  await log.locator('summary').press('Enter');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(cards).toBeInViewport({ ratio: 1 });
+  await openInventory.press('Enter');
+  await expect(inventory).toBeInViewport({ ratio: 1 });
+  expect(await inventory.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  const width = await game.evaluate(node => ({
+    scene: node.getBoundingClientRect().width, viewport: innerWidth, document: document.documentElement.scrollWidth
+  }));
+  expect(width.scene).toBe(width.viewport);
+  expect(width.document).toBe(width.viewport);
+});
+
+test('revealing the cards plays the assigned Info, Warning and Success sounds', async ({ page }) => {
+  await page.context().setOffline(true);
+  await open(page);
+  await importAudio(page);
+  await assign(page, firstAudio.name, 'ui_notification_info');
+  await assign(page, secondAudio.name, 'ui_notification_warning');
+  await assign(page, thirdAudio.name, 'ui_notification_success');
+  await page.locator('[data-view="game"]').click();
+  const game = page.locator('#play-host');
+  await game.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
   await game.getByRole('button', { name: 'New game', exact: true }).press('Enter');
-  const actions = game.getByRole('group', { name: 'Gate actions' });
-  await expect(actions).toBeVisible();
-  const message = game.getByRole('status');
-  const readMarker = actions.getByRole('button', { name: 'Read marker', exact: true });
-  const openGate = actions.getByRole('button', { name: 'Open gate', exact: true });
+  const cards = game.getByRole('region', { name: 'Loot cards' });
+  await expect(cards).toBeVisible();
+  const artwork = cards.locator('.play-cards__card');
+  await expect(artwork).toHaveCount(3);
+  await expect(cards.locator('.play-cards__light')).toHaveCount(3);
+  const fronts = cards.locator('.play-cards__face--front');
+  await expect(cards.locator('.play-cards__face--back svg')).toHaveCount(0);
+  const iconMarkup = locator => locator.evaluateAll(icons => icons.map(icon => icon.outerHTML));
+  const playgroundIcons = page.locator('.game-section-notifications .game-button svg');
+  expect(await iconMarkup(fronts.locator('svg'))).toEqual(await iconMarkup(playgroundIcons));
+  const frontColors = await fronts.evaluateAll(faces => faces.map(face => getComputedStyle(face).backgroundColor));
+  expect(new Set(frontColors).size).toBe(1);
+  const [left, middle, right, world] = await Promise.all([
+    artwork.nth(0).boundingBox(), artwork.nth(1).boundingBox(), artwork.nth(2).boundingBox(),
+    game.locator('.play-world__view').boundingBox()
+  ]);
+  expect(middle.width).toBeGreaterThan(Math.max(left.width, right.width));
+  expect(middle.x + middle.width / 2).toBeCloseTo(world.x + world.width / 2, 0);
+  await expect(game.getByRole('group', { name: 'Objective' })).toContainText('Reveal the reward card');
+  const message = game.locator('.play-message');
+  const pause = game.getByRole('button', { name: 'Pause', exact: true });
+  const inventory = game.getByRole('button', { name: 'Inventory', exact: true });
+  const controls = () => Promise.all([pause.boundingBox(), inventory.boundingBox()]);
+  const before = await controls();
+  const cardsBefore = await cards.boundingBox();
+  const supply = cards.getByRole('group', { name: 'Supply card' });
+  const quarantine = cards.getByRole('group', { name: 'Quarantine card' });
+  const reward = cards.getByRole('group', { name: 'Reward card' });
+  const openSupply = supply.getByRole('button', { name: 'Open', exact: true });
+  const openQuarantine = quarantine.getByRole('button', { name: 'Open', exact: true });
+  const scan = reward.getByRole('button', { name: 'Hold to scan' });
   const played = () => page.evaluate(() => window.__group12Starts.map(start => Math.round(start.duration * 1000)));
   expect(await played()).toEqual([]);
   await expect(message).toBeEmpty();
 
-  await readMarker.press('Enter');
-  await expect(message).toHaveText('The princess was last seen beyond the gate.');
-  await expect(readMarker).toBeFocused();
+  await openSupply.press('Enter');
+  await expect(supply).toHaveAttribute('data-revealed', '');
+  await expect(message).toHaveAttribute('data-kind', 'info');
+  await expect(message).toHaveText('Cargo manifest: one rock. Space sold separately.');
+  await expect(openSupply).toBeFocused();
   await expect.poll(played).toEqual([120]);
+  expect(await controls()).toEqual(before);
 
-  await openGate.press('Space');
-  await expect(message).toHaveText('Gate locked. A key is required.');
-  await expect(openGate).toBeFocused();
+  await openQuarantine.press('Space');
+  await expect(quarantine).toHaveAttribute('data-revealed', '');
+  await expect(message).toHaveAttribute('data-kind', 'warning');
+  await expect(message).toHaveText('Quarantine alert: the cargo is asking for Wi-Fi.');
+  await expect(openQuarantine).toBeFocused();
   await expect.poll(played).toEqual([120, 240]);
+  expect(await controls()).toEqual(before);
+  const notice = await message.boundingBox();
+  expect(await cards.boundingBox()).toEqual(cardsBefore);
+  expect(notice.x + notice.width / 2).toBeCloseTo(cardsBefore.x + cardsBefore.width / 2, 1);
+  expect(notice.y - cardsBefore.y - cardsBefore.height).toBeGreaterThanOrEqual(24);
+  expect(notice.y + notice.height).toBeLessThan(before[0].y);
 
-  await readMarker.press('Enter');
-  await expect(message).toHaveText('The princess was last seen beyond the gate.');
-  await expect.poll(played).toEqual([120, 240, 120]);
+  await scan.focus();
+  await page.keyboard.down('Space');
+  await expect(message).toHaveAttribute('data-kind', 'success');
+  await page.keyboard.up('Space');
+  await expect(reward).toHaveAttribute('data-revealed', '');
+  await expect(message).toHaveText('Reward unlocked: one certified space potato.');
+  await expect.poll(played).toEqual([120, 240, 360]);
+  expect(await controls()).toEqual(before);
+
+  await openSupply.press('Enter');
+  await expect(message).toHaveAttribute('data-kind', 'info');
+  await expect.poll(played).toEqual([120, 240, 360, 120]);
   await page.keyboard.press('Escape');
   await expect(game.getByRole('complementary', { name: 'Pause' })).toBeVisible();
   await expect(message).toBeEmpty();
@@ -785,7 +1186,7 @@ test('game supports manual menu, settings, pause and exit flow and uses live sha
   await expect(page.locator('#stand-view')).toBeHidden();
   await expect(game.locator('.sound-card,.port,.game-event')).toHaveCount(0);
   expect(await page.evaluate(() => window.__group12Starts)).toEqual([]);
-  await game.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  await game.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
   const unavailable = game.getByRole('button', { name: 'Save game', exact: true });
   await expect(unavailable).toHaveAttribute('aria-disabled', 'true');
   await unavailable.press('Enter');
@@ -856,7 +1257,7 @@ test('game supports manual menu, settings, pause and exit flow and uses live sha
   expect(await page.evaluate(() => window.__group12Starts.length)).toBe(silentCount);
   await game.getByRole('button', { name: 'Back', exact: true }).click();
   await game.getByRole('button', { name: 'Exit', exact: true }).click();
-  await expect(game.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(game.getByRole('button', { name: 'Press to play', exact: true })).toBeVisible();
   await expect(page.locator('[data-view="stand"]')).toBeVisible();
 });
 

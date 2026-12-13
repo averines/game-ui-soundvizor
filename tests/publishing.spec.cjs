@@ -152,13 +152,14 @@ test('downloaded HTML works alone without its hosted assets', async ({ page }) =
     await expect(page.locator('.sound-card')).toHaveCount(3);
     await page.getByRole('button', { name: 'Game', exact: true }).click();
     await expect(page.locator('.play-start')).toHaveCSS('background-image', 'none');
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Press to play', exact: true }).click();
     const menu = page.locator('.play-main');
     await expect(menu).toHaveCSS('background-image', 'none');
     await expect(menu.locator('img, canvas')).toHaveCount(0);
     await page.getByRole('button', { name: 'New game' }).click();
     await expect(page.locator('.play-loading')).toHaveCSS('background-image', 'none');
     await expect(page.locator('.play-world__view')).toHaveCSS('background-image', 'none');
+    await expect(page.locator('.play-cards__light').first()).toHaveCSS('background-image', /^url\("data:image\/svg\+xml;base64,/);
     expect(requests.filter(url => !url.startsWith('data:'))).toEqual([pathToFileURL(filename).href]);
     expect(errors).toEqual([]);
   } finally {

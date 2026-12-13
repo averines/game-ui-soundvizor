@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add eight assignable events for keyboard focus, press and hold, and drag and drop. Try them in Playground.
+- Add keyboard navigation, interactive cards, inventory drag and drop, and a sound event log to Game.
 - Prevent duplicate hover sounds from controls on outgoing game screens.
 - Dim the game scene behind the pause drawer. Keep the event log above the scene and drawer.
 - List the fictional crew in the Game Credits dialog.

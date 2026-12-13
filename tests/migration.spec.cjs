@@ -36,7 +36,7 @@ const sound = (id, bytes, position) => ({
 
 async function ready(page) {
   await expect(page.locator('.app-header').getByRole('button', { name: 'Add sounds', exact: true })).toBeEnabled();
-  await expect(page.locator('#slot-list .event-slot')).toHaveCount(29);
+  await expect(page.locator('#slot-list .event-slot')).toHaveCount(37);
 }
 
 // Each Playwright page belongs to a disposable, isolated browser context. Seed the

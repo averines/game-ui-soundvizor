@@ -6,6 +6,7 @@ async function mountGame(page, { start = true, width } = {}) {
   await page.addStyleTag({ path: path.join(__dirname, '../src/styles.css') });
   await page.addStyleTag({ path: path.join(__dirname, '../src/game.css') });
   await page.addScriptTag({ path: path.join(__dirname, '../src/core.js') });
+  await page.addScriptTag({ path: path.join(__dirname, '../src/icons.js') });
   await page.addScriptTag({ path: path.join(__dirname, '../src/game.js') });
   await page.evaluate(() => {
     window.events = [];
@@ -18,7 +19,7 @@ async function mountGame(page, { start = true, width } = {}) {
   });
   if (width) await page.locator('main').evaluate((node, value) => { node.style.width = `${value}px`; }, width);
   if (start) {
-    await page.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+    await page.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
     await page.evaluate(() => { events.length = 0; volumes.length = 0; });
   }
 }
@@ -53,16 +54,296 @@ test('clicking the start button does not replay hover during the transition', as
 
 test('game opens with a start screen, activates its shared events once and retains the screen across view changes', async ({ page }) => {
   await mountGame(page, { start: false });
+  const prompt = page.getByRole('button', { name: 'Press to play', exact: true });
   await expect(page.locator('.play-scene')).toHaveAttribute('data-screen', 'start');
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
+  await expect(prompt).toBeFocused();
+  await expect(prompt).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(prompt).toHaveCSS('border-top-width', '0px');
   await expect(page.getByRole('button', { name: 'New game', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => events)).toEqual([]);
-  await page.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  await prompt.hover();
+  await prompt.press('Enter');
   await expect(page.locator('.play-scene')).toHaveAttribute('data-screen', 'menu');
-  expect(await page.evaluate(() => events)).toEqual(['ui_start_click', 'ui_start_transition']);
+  expect(await page.evaluate(() => events)).toEqual(['ui_start_hover', 'ui_start_click', 'ui_start_transition']);
   await page.evaluate(() => { events.length = 0; game.setActive(false); game.setActive(true); });
   await expect(page.locator('.play-scene')).toHaveAttribute('data-screen', 'menu');
   expect(await page.evaluate(() => events)).toEqual([]);
+});
+
+test('main and pause menus sound only actual arrow focus moves and retain contextual actions', async ({ page }) => {
+  await mountGame(page);
+  const first = page.getByRole('button', { name: 'New game', exact: true });
+  const unavailable = page.getByRole('button', { name: 'Save game', exact: true });
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const ids = () => page.evaluate(() => events);
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await settings.hover();
+  await expect(first).toBeFocused();
+  expect(await ids()).toEqual(['ui_menu_hover']);
+  await page.mouse.move(0, 0);
+  await page.keyboard.press('ArrowDown');
+  await expect(unavailable).toBeFocused();
+  await expect(unavailable).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(settings).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(first).toBeFocused();
+  expect(await ids()).toEqual(['ui_menu_hover', 'ui_focus_move', 'ui_button_disabled_click', 'ui_focus_move', 'ui_menu_click', 'ui_back_click']);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Loot cards' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const resume = page.getByRole('button', { name: 'Resume game' });
+  await expect(resume).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  await expect(settings).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(resume).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeFocused();
+  expect((await ids()).slice(6)).toEqual(['ui_menu_click', 'ui_modal_open', 'ui_focus_move', 'ui_focus_move', 'ui_modal_close']);
+});
+
+async function enterWorld(page, width) {
+  const time = Date.now();
+  await page.clock.install({ time });
+  await page.clock.pauseAt(time + 1000);
+  await mountGame(page, { width });
+  await page.getByRole('button', { name: 'New game', exact: true }).press('Enter');
+  await page.clock.runFor(1800);
+  await expect(page.getByRole('region', { name: 'Loot cards' })).toBeVisible();
+  await page.evaluate(() => { events.length = 0; });
+}
+
+async function center(locator) {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { x: x + width / 2, y: y + height / 2 };
+}
+
+for (const input of ['keyboard', 'mouse', 'touch']) {
+  test.describe(input, () => {
+    test.use({ hasTouch: input === 'touch' });
+
+    test('card scan cancels early or after progress and completes once per hold', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await enterWorld(page);
+      const reward = page.getByRole('group', { name: 'Reward card' });
+      const scan = reward.getByRole('button', { name: 'Hold to scan' });
+      const card = reward.locator('.play-cards__card');
+      const faces = reward.locator('.play-cards__faces');
+      await scan.scrollIntoViewIfNeeded();
+      const point = await center(scan);
+      const session = input === 'touch' ? await page.context().newCDPSession(page) : null;
+      if (input === 'keyboard') await scan.focus();
+      if (input === 'mouse') await page.mouse.move(point.x, point.y);
+      const down = key => input === 'keyboard' ? page.keyboard.down(key)
+        : input === 'mouse' ? page.mouse.down()
+          : session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      const up = key => input === 'keyboard' ? page.keyboard.up(key)
+        : input === 'mouse' ? page.mouse.up()
+          : session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      const sounds = () => page.evaluate(() => events);
+      const progress = () => scan.evaluate(node => parseFloat(node.style.getPropertyValue('--hold-progress')) || 0);
+      expect(await scan.evaluate(node => getComputedStyle(node, '::after').backgroundImage)).toMatch(/^linear-gradient\(to right,/);
+
+      for (const [elapsed, key, sequence] of [
+        [200, 'Space', ['ui_hold_start', 'ui_hold_cancel']],
+        [700, 'Enter', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_cancel']],
+        [1200, 'Space', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_notification_success']],
+        [1200, 'Enter', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_notification_success']]
+      ]) {
+        await page.evaluate(() => { events.length = 0; });
+        await down(key);
+        await page.clock.runFor(Math.min(480, elapsed));
+        expect(await sounds()).toEqual(['ui_hold_start']);
+        expect(await progress()).toBeGreaterThan(0);
+        await expect(card).toHaveCSS('animation-name', 'play-card-rattle');
+        expect(await card.evaluate(node => Number(getComputedStyle(node).scale))).toBeGreaterThan(1);
+        if (input === 'keyboard') await down(key);
+        if (elapsed > 480) await page.clock.runFor(elapsed - 480);
+        expect(await progress() === 100).toBe(elapsed === 1200);
+        await up(key);
+        await page.clock.runFor(1100);
+        expect(await sounds()).toEqual(sequence);
+        expect(await progress()).toBe(0);
+        const complete = elapsed === 1200;
+        await expect(card).toHaveCSS('animation-name', complete ? 'play-reward-reveal' : 'none');
+        await expect(card).toHaveCSS('scale', complete ? '1.14' : '1');
+        expect(await reward.getAttribute('data-revealed')).toBe(complete ? '' : null);
+        await expect.poll(() => faces.evaluate(node => new DOMMatrix(getComputedStyle(node).transform).m11))
+          .toBe(complete ? -1 : 1);
+      }
+
+      await page.evaluate(() => { events.length = 0; });
+      await down('Enter');
+      await page.clock.runFor(700);
+      await page.keyboard.press('Escape');
+      await up('Enter');
+      await page.clock.runFor(1100);
+      await expect(page.locator('.play-scene')).toHaveAttribute('data-screen', 'playing');
+      expect(await sounds()).toEqual(['ui_hold_start', 'ui_hold_progress', 'ui_hold_cancel']);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: 'Resume game' })).toBeFocused();
+    });
+
+    if (input === 'keyboard') return;
+    test('inventory items move without overflow and return after blocked or missing targets', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await enterWorld(page, 320);
+      const open = page.getByRole('button', { name: 'Inventory' });
+      await open.press('Enter');
+      const inventory = page.getByRole('dialog', { name: 'Inventory' });
+      const tonic = inventory.getByRole('button', { name: /^Healing tonic/ });
+      const backpack = inventory.getByRole('group', { name: /^Backpack slot 1,/ });
+      const belt = inventory.getByRole('group', { name: /^Quick access slot 2,/ });
+      const occupied = inventory.getByRole('group', { name: /^Backpack slot 3,/ });
+      const locked = inventory.getByRole('group', { name: 'Quick access slot 4, locked' });
+      const heading = inventory.getByRole('heading', { name: 'Inventory' });
+      const session = input === 'touch' ? await page.context().newCDPSession(page) : null;
+      await expect(inventory).toBeInViewport({ ratio: 1 });
+      expect(await inventory.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+      async function transfer(target, { cancel = false, offsetY = 0, inspect } = {}) {
+        const from = await center(tonic);
+        const to = await center(target);
+        to.y += offsetY;
+        if (session) {
+          await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+          await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+        } else {
+          await page.mouse.move(from.x, from.y);
+          await page.mouse.down();
+          await page.mouse.move(to.x, to.y, { steps: 4 });
+        }
+        await inspect?.();
+        if (cancel) await page.keyboard.press('Escape');
+        if (session) await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        else await page.mouse.up();
+      }
+
+      await transfer(belt);
+      await expect(belt.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+      await transfer(occupied);
+      await expect(belt.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+      await transfer(locked);
+      await expect(belt.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+      await transfer(backpack);
+      await expect(backpack.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+      await transfer(heading);
+      await transfer(backpack);
+      const { height } = await inventory.boundingBox();
+      await transfer(inventory, { offsetY: height / 2 - 2, inspect: async () => {
+        expect(await inventory.evaluate(node => node.scrollHeight - node.clientHeight)).toBe(0);
+      } });
+      await transfer(belt, { cancel: true });
+      await expect(backpack.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+      await expect(inventory).toBeVisible();
+      expect(await page.evaluate(() => events)).toEqual([
+        'ui_button_click', 'ui_modal_open',
+        'ui_drag_start', 'ui_drop_valid', 'ui_drag_start', 'ui_drop_invalid', 'ui_drag_start', 'ui_drop_invalid',
+        'ui_drag_start', 'ui_drop_valid', 'ui_drag_start', 'ui_drag_start', 'ui_drag_start', 'ui_drag_start'
+      ]);
+      await page.keyboard.press('Escape');
+      await expect(inventory).toBeHidden();
+      await expect(open).toBeFocused();
+    });
+  });
+}
+
+test('inventory keyboard navigation restores focus and preserves moves across modal closes', async ({ page }) => {
+  await enterWorld(page);
+  await expect(page.getByRole('heading', { name: "World's Edge" })).toHaveCount(0);
+  const open = page.getByRole('button', { name: 'Inventory' });
+  await expect(open).toHaveAttribute('aria-keyshortcuts', 'I');
+  await expect(open.getByText('I', { exact: true })).toBeVisible();
+  await open.focus();
+  await page.keyboard.down('i');
+  await page.keyboard.down('i');
+  await page.keyboard.up('i');
+  const inventory = page.getByRole('dialog', { name: 'Inventory' });
+  const tonic = inventory.getByRole('button', { name: /^Healing tonic/ });
+  const source = inventory.getByRole('group', { name: /^Backpack slot 1,/ });
+  const empty = inventory.getByRole('group', { name: /^Backpack slot 2,/ });
+  const occupied = inventory.getByRole('group', { name: /^Backpack slot 3,/ });
+  const locked = inventory.getByRole('group', { name: 'Quick access slot 4, locked' });
+  const nextRow = inventory.getByRole('group', { name: /^Backpack slot 5,/ });
+  const close = inventory.getByRole('button', { name: 'Close' });
+  await expect(inventory.getByRole('region', { name: 'Backpack' }).getByRole('group')).toHaveCount(12);
+  await expect(inventory.getByRole('region', { name: 'Quick access' }).getByRole('group')).toHaveCount(4);
+  await expect(locked).toHaveAttribute('aria-disabled', 'true');
+  await expect(close).toBeFocused();
+  await expect(close).toHaveText('');
+  await expect(close.locator('svg')).toBeVisible();
+  const instructions = 'Use Enter to grab or drop, arrow keys to select a slot, and Escape to cancel.';
+  await expect(inventory).toHaveAccessibleDescription(instructions);
+  await expect(inventory.getByText(instructions)).toBeHidden();
+  expect(await inventory.evaluate(node => node.matches(':modal'))).toBe(true);
+
+  await tonic.focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(source).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(nextRow).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(occupied).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(tonic).toBeFocused();
+  await expect(source.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+
+  await page.keyboard.press('Enter');
+  for (const arrow of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
+    await page.keyboard.press(arrow);
+  }
+  await expect(locked).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(tonic).toBeFocused();
+  await expect(source.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+
+  for (const [arrow, slot] of [['ArrowRight', empty], ['ArrowLeft', source], ['ArrowRight', empty]]) {
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(arrow);
+    await expect(slot).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(tonic).toBeFocused();
+    await expect(slot.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+  }
+  const moveStatus = inventory.getByText('Healing tonic moved to backpack slot 2.');
+  await expect(moveStatus).toHaveCSS('clip-path', 'inset(50%)');
+
+  await page.keyboard.press('Enter');
+  await expect(empty).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(tonic).toBeFocused();
+  await expect(empty.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+  await expect(inventory).toBeVisible();
+  expect(await page.evaluate(() => events)).toEqual([
+    'ui_button_click', 'ui_modal_open',
+    'ui_drag_start', 'ui_drop_invalid', 'ui_drag_start', 'ui_drop_invalid', 'ui_drag_start', 'ui_drop_valid', 'ui_drag_start', 'ui_drop_valid',
+    'ui_drag_start', 'ui_drop_valid', 'ui_drag_start'
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(inventory).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.press('Enter');
+  await expect(empty.getByRole('button', { name: /^Healing tonic/ })).toBeVisible();
+  await close.press('Enter');
+  await expect(open).toBeFocused();
+  expect((await page.evaluate(() => events)).slice(-5)).toEqual([
+    'ui_modal_close', 'ui_button_click', 'ui_modal_open', 'ui_close_click', 'ui_modal_close'
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Resume game' })).toBeFocused();
+  await page.keyboard.press('i');
+  await expect(inventory).toBeHidden();
 });
 
 for (const width of [390, 620]) test(`settings keep the same bounds and footer at ${width}px with inactive controls excluded from focus`, async ({ page }) => {
@@ -96,7 +377,7 @@ test('game retains settings and returns through the pause context', async ({ pag
   expect(await page.evaluate(() => events)).toEqual(['ui_button_disabled_click']);
   await page.evaluate(() => { events.length = 0; });
   await page.getByRole('button', { name: 'New game', exact: true }).press('Enter');
-  await expect(page.getByRole('heading', { name: "World's Edge" })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Loot cards' })).toBeVisible();
   expect(await page.evaluate(() => events)).toEqual(['ui_menu_click']);
   await expect(page.locator('.play-content--outgoing')).toBeEmpty();
   await page.locator('.play-world__view').click({ position: { x: 650, y: 410 } });
@@ -148,7 +429,7 @@ test('game retains settings and returns through the pause context', async ({ pag
   await page.mouse.move(0, 0);
   await page.evaluate(() => { events.length = 0; });
   expect(await continueGame.evaluate(clickThroughBlack)).toEqual(['rgb(0, 0, 0)', '1', '0']);
-  await expect(page.getByRole('heading', { name: "World's Edge" })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Loot cards' })).toBeVisible();
   expect(await page.evaluate(() => events)).toEqual(['ui_menu_click']);
   const catalog = await page.evaluate(() => SFXCore.EVENTS.map(event => event.id));
   expect((await page.evaluate(() => events)).every(eventId => catalog.includes(eventId))).toBe(true);
@@ -182,16 +463,16 @@ test('credits opens and dismisses a modal, deactivation is silent, and Exit retu
   expect(await page.evaluate(() => events)).toEqual([]);
   await page.getByRole('button', { name: 'Exit', exact: true }).press('Enter');
   await expect(page.locator('.play-scene')).toHaveAttribute('data-screen', 'start');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Press to play', exact: true })).toBeFocused();
   expect(await page.evaluate(() => events)).toEqual(['ui_menu_click']);
-  await page.getByRole('button', { name: 'Play' }).press('Enter');
+  await page.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
   expect(await page.evaluate(() => events)).toEqual(['ui_menu_click', 'ui_start_click', 'ui_start_transition']);
 });
 
 test('start fades through a dark frame before revealing the main menu and respects reduced motion', async ({ page }) => {
   await mountGame(page, { start: false });
   const outgoing = page.locator('.play-content--outgoing');
-  const fade = await page.getByRole('button', { name: 'Play' }).evaluate(button => {
+  const fade = await page.getByRole('button', { name: 'Press to play', exact: true }).evaluate(button => {
     button.click();
     const layer = document.querySelector('.play-content--outgoing');
     const previousScreen = layer.firstElementChild;
@@ -207,7 +488,7 @@ test('start fades through a dark frame before revealing the main menu and respec
     return { inert: layer.inert, previousScreen: previousScreen.textContent, frames };
   });
   expect(fade.inert).toBe(true);
-  expect(fade.previousScreen).toBe('SuperGamePlay');
+  expect(fade.previousScreen).toBe('SuperGamePress to play');
   const [start, dimming, dark, revealing] = fade.frames;
   expect(start).toEqual([1, 1]);
   expect(dimming[0]).toBeGreaterThan(0);
@@ -224,7 +505,7 @@ test('start fades through a dark frame before revealing the main menu and respec
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Exit' }).press('Enter');
   await expect(outgoing).toBeEmpty();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Press to play', exact: true })).toBeFocused();
 });
 
 test('New game shows loading progress between two black transitions', async ({ page }) => {
@@ -249,7 +530,7 @@ test('New game shows loading progress between two black transitions', async ({ p
   expect(loaded).toBeLessThan(100);
   expect(await page.evaluate(() => events)).toEqual(['ui_menu_click']);
   await page.clock.runFor(1200);
-  await expect(page.getByRole('heading', { name: "World's Edge" })).toBeFocused();
+  await expect(page.getByRole('group', { name: 'Objective' })).toBeFocused();
   expect(await page.evaluate(() => blackouts)).toEqual([
     ['play-main', 'rgb(0, 0, 0)'], ['play-loading', 'rgb(0, 0, 0)']
   ]);
@@ -337,6 +618,76 @@ test('settings scroll on every tab, emit shared scroll events, and keep the foot
   await page.getByRole('tabpanel').evaluate(node => { node.scrollTop = 100; });
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect(await page.evaluate(() => events)).toEqual([]);
+});
+
+test('settings arrows select rows and adjust values while Q and E cycle tabs', async ({ page }) => {
+  await mountGame(page, { width: 620 });
+  await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
+  const volume = page.getByRole('slider', { name: 'UI volume' });
+  const music = page.getByRole('slider', { name: 'Music volume' });
+  const selectedTab = page.getByRole('tab', { selected: true });
+  await expect(volume).toBeFocused();
+  await page.evaluate(() => { events.length = 0; });
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  await expect(music).toBeFocused();
+  await expect(volume).toHaveValue('100');
+  expect(await page.evaluate(() => events)).toEqual(['ui_focus_move']);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await expect(volume).toHaveValue('99');
+  expect(await page.evaluate(() => volumes)).toEqual([0.99]);
+
+  await page.keyboard.press('e');
+  await expect(selectedTab).toHaveText('Interface');
+  const subtitles = page.getByRole('checkbox', { name: 'Subtitles' });
+  const hints = page.getByRole('switch', { name: 'Hints' });
+  await expect(subtitles).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(subtitles).not.toBeChecked();
+  await page.keyboard.press('ArrowDown');
+  await expect(hints).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(hints).not.toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(hints).toBeChecked();
+  expect(await page.evaluate(() => events.filter(id => id.startsWith('ui_checkbox_') || id.startsWith('ui_toggle_')))).toEqual([
+    'ui_checkbox_off', 'ui_toggle_off', 'ui_toggle_on'
+  ]);
+
+  for (let index = 0; index < 9; index++) await page.keyboard.press('ArrowDown');
+  const cameraShake = page.getByRole('switch', { name: 'Camera shake' });
+  await expect(cameraShake).toBeFocused();
+  await expect(cameraShake).toBeInViewport({ ratio: 1 });
+  expect(await page.getByRole('tabpanel').evaluate(panel => panel.scrollTop)).toBeGreaterThan(0);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => events.filter(id => id.startsWith('ui_scroll_')))).toEqual([]);
+
+  await page.keyboard.press('e');
+  await expect(selectedTab).toHaveText('Graphics');
+  const quality = page.getByRole('button', { name: /^Graphics quality/ });
+  await expect(quality).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(quality).toHaveText('Ultra');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await expect(quality).toHaveText('High');
+  expect(await page.evaluate(() => events.filter(id => id.startsWith('ui_select_')))).toEqual(['ui_select_change', 'ui_select_change']);
+
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('q');
+  await expect(subtitles).toBeFocused();
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await page.keyboard.press('q');
+  await expect(volume).toBeFocused();
+  await page.keyboard.press('q');
+  await expect(selectedTab).toHaveText('Graphics');
+  await expect(quality).toBeFocused();
+  await page.keyboard.press('e');
+  await expect(selectedTab).toHaveText('Audio');
+  await expect(volume).toBeFocused();
 });
 
 test('keyboard tabs and dropdown emit one event per choice and Escape only dismisses dropdown', async ({ page }) => {

@@ -152,9 +152,9 @@ body{display:flex;flex-direction:column;block-size:100dvh}
 .stand-column>.panel,.panel--events,.workbench.is-events-hidden>.panel--sounds{border-inline-end:0}
 main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 #game-view{display:flex;flex:1;flex-direction:column;min-block-size:0;overflow:auto}
-#play-host{display:flex;flex:1;min-block-size:0}
-#play-host>.play-scene{display:flex;flex:1;min-inline-size:0}
-#play-host .play-content{flex:1;min-inline-size:0}
+#play-host{display:flex;flex:1}
+#play-host>.play-scene{flex:1;min-inline-size:0;min-block-size:min-content}
+#play-host .play-content{min-inline-size:0}
 #export-view{flex:1;min-block-size:0;overflow:auto}
 .workbench.is-game-hidden .stand-column{display:none}
 .sound-tools{gap:5px}

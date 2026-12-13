@@ -189,6 +189,7 @@
         };
         try { source.start(); }
         catch (error) { halt(key); throw error; }
+        return true;
       },
       stop(id) { halt(`event:${id}`); halt(`preview:${id}`); },
       stopAll,

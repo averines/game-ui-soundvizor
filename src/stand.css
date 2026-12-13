@@ -44,6 +44,44 @@
 .game-menu-button:hover, .game-menu-button.game-feedback { border-color: var(--accent); background: var(--accent-bg); }
 .game-control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .game-hint { color: var(--game-muted); font-size: var(--fs-xxs); line-height: 1.5; }
+.game-hold, .game-drag-item { touch-action: none; }
+.game-hold-row { container-type: inline-size; }
+.game-hold-row > .game-hint { text-align: end; }
+.game-button.game-hold {
+  --hold-progress: 0%;
+  flex: none;
+  color: var(--text-strong);
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--game-accent) 32%, var(--game-surface)) var(--hold-progress), transparent var(--hold-progress));
+}
+.game-hold-label--short { display: none; }
+@container (width < 360px) {
+  .game-hold-label--full { display: none; }
+  .game-hold-label--short { display: inline; }
+}
+@media (forced-colors: active) { .game-button.game-hold { forced-color-adjust: none; } }
+.game-drag { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.game-drop-slot {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 76px;
+  padding: 6px 4px;
+  border: 1px dashed var(--game-line);
+  border-radius: var(--radius);
+  color: var(--game-muted);
+  font-size: var(--fs-xxs);
+  text-align: center;
+}
+.game-drag[data-dragging] [data-drop] { border-color: var(--game-muted); }
+.game-drag[data-dragging="keyboard"] .game-drop-slot:focus-within { border-color: var(--game-accent); background: var(--accent-bg); }
+.game-stand .game-drop-target { padding: 0 2px; cursor: default; }
+.game-drag[data-dragging="keyboard"] .game-drop-target:focus { color: var(--text-strong); outline: none; }
+.game-stand .game-drag-item { position: relative; cursor: grab; }
+.game-drag[data-dragging="pointer"] .game-drag-item { z-index: 1; pointer-events: none; }
+.game-drag + .game-hint { margin-block-start: var(--sp-4); }
+.game-drop-status { min-block-size: 1.5em; margin-block-start: var(--sp-3); color: var(--game-accent); }
 .game-dialog { width: min(420px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 24px; color: var(--game-text); background: var(--game-surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-modal); }
 .game-dialog:modal { overscroll-behavior: contain; }
 .game-dialog::backdrop { background: var(--backdrop); overflow: hidden; overscroll-behavior: contain; }

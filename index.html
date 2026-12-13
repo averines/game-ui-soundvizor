@@ -177,9 +177,9 @@ body{display:flex;flex-direction:column;block-size:100dvh}
 .stand-column>.panel,.panel--events,.workbench.is-events-hidden>.panel--sounds{border-inline-end:0}
 main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 #game-view{display:flex;flex:1;flex-direction:column;min-block-size:0;overflow:auto}
-#play-host{display:flex;flex:1;min-block-size:0}
-#play-host>.play-scene{display:flex;flex:1;min-inline-size:0}
-#play-host .play-content{flex:1;min-inline-size:0}
+#play-host{display:flex;flex:1}
+#play-host>.play-scene{flex:1;min-inline-size:0;min-block-size:min-content}
+#play-host .play-content{min-inline-size:0}
 #export-view{flex:1;min-block-size:0;overflow:auto}
 .workbench.is-game-hidden .stand-column{display:none}
 .sound-tools{gap:5px}
@@ -406,6 +406,44 @@ dialog h2{color:var(--text-strong)}
 .game-menu-button:hover, .game-menu-button.game-feedback { border-color: var(--accent); background: var(--accent-bg); }
 .game-control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .game-hint { color: var(--game-muted); font-size: var(--fs-xxs); line-height: 1.5; }
+.game-hold, .game-drag-item { touch-action: none; }
+.game-hold-row { container-type: inline-size; }
+.game-hold-row > .game-hint { text-align: end; }
+.game-button.game-hold {
+  --hold-progress: 0%;
+  flex: none;
+  color: var(--text-strong);
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--game-accent) 32%, var(--game-surface)) var(--hold-progress), transparent var(--hold-progress));
+}
+.game-hold-label--short { display: none; }
+@container (width < 360px) {
+  .game-hold-label--full { display: none; }
+  .game-hold-label--short { display: inline; }
+}
+@media (forced-colors: active) { .game-button.game-hold { forced-color-adjust: none; } }
+.game-drag { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.game-drop-slot {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 76px;
+  padding: 6px 4px;
+  border: 1px dashed var(--game-line);
+  border-radius: var(--radius);
+  color: var(--game-muted);
+  font-size: var(--fs-xxs);
+  text-align: center;
+}
+.game-drag[data-dragging] [data-drop] { border-color: var(--game-muted); }
+.game-drag[data-dragging="keyboard"] .game-drop-slot:focus-within { border-color: var(--game-accent); background: var(--accent-bg); }
+.game-stand .game-drop-target { padding: 0 2px; cursor: default; }
+.game-drag[data-dragging="keyboard"] .game-drop-target:focus { color: var(--text-strong); outline: none; }
+.game-stand .game-drag-item { position: relative; cursor: grab; }
+.game-drag[data-dragging="pointer"] .game-drag-item { z-index: 1; pointer-events: none; }
+.game-drag + .game-hint { margin-block-start: var(--sp-4); }
+.game-drop-status { min-block-size: 1.5em; margin-block-start: var(--sp-3); color: var(--game-accent); }
 .game-dialog { width: min(420px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: 24px; color: var(--game-text); background: var(--game-surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-modal); }
 .game-dialog:modal { overscroll-behavior: contain; }
 .game-dialog::backdrop { background: var(--backdrop); overflow: hidden; overscroll-behavior: contain; }
@@ -530,9 +568,13 @@ dialog h2{color:var(--text-strong)}
   --play-cut: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
   --play-inset-x: clamp(20px, 6.1cqi, 116px);
   --play-inset-y: clamp(24px, 12dvh, 120px);
-  --play-menu-size: clamp(22px, 2.6cqi, 30px);
+  --play-log-font-size: min(12px, 4cqi);
+  --play-log-row-size: calc(1.95 * var(--play-log-font-size));
+  --play-log-rows-size: calc(var(--play-log-limit) * var(--play-log-row-size));
   position: relative;
   isolation: isolate;
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr);
   min-block-size: inherit;
   overflow: clip;
   color: var(--play-ink);
@@ -544,7 +586,7 @@ dialog h2{color:var(--text-strong)}
 }
 
 .play-scene *, .play-scene *::before, .play-scene *::after { box-sizing: border-box; }
-.play-content { display: grid; min-block-size: inherit; background: var(--play-base); }
+.play-content { display: grid; grid-area: 2 / 1; min-block-size: inherit; background: var(--play-base); }
 .play-content--outgoing { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .play-content--blackout { background: #000; }
 .play-content--outgoing:empty { display: none; }
@@ -575,26 +617,21 @@ dialog h2{color:var(--text-strong)}
   letter-spacing: .11em;
 }
 
-.play-start .play-button {
-  --play-button-edge: #7d8ba0;
-  --play-button-fill: #161e2a;
-  min-inline-size: min(150px, 100%);
-  justify-content: center;
-  gap: 12px;
-  letter-spacing: .14em;
+.play-start__prompt {
+  min-block-size: 44px;
+  padding: 8px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--play-ink);
+  font: 600 clamp(14px, 1.8cqi, 20px)/1.2 var(--play-label-font);
+  letter-spacing: .17em;
+  text-transform: uppercase;
 }
 
-.play-start .play-button:is(:hover, :focus-visible) {
-  --play-button-edge: #c1d2e7;
-  --play-button-fill: #263344;
-  color: #f1f6fc;
-}
-
-.play-start__play-icon {
-  inline-size: .65em;
-  block-size: .75em;
-  background: currentColor;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
+.play-start__prompt:is(:hover, :focus-visible) {
+  color: var(--play-accent);
+  text-decoration: underline;
+  text-underline-offset: .35em;
 }
 
 .play-loading {
@@ -677,12 +714,16 @@ dialog h2{color:var(--text-strong)}
 .play-button[aria-disabled="true"] { --play-button-edge: var(--play-line); --play-button-fill: var(--play-panel); color: var(--play-muted); cursor: not-allowed; }
 .play-button__key { border: 1px solid var(--play-control); border-radius: 2px; padding: 3px 5px; color: var(--play-muted); font: 12px/1 var(--play-label-font); }
 .play-scene :is(button, input, [tabindex]):focus-visible { outline: 2px solid var(--play-accent); outline-offset: 4px; }
-.play-scene .play-title:focus { outline: none; }
+.play-scene :is(.play-title, .play-world__objective):focus { outline: none; }
 
 .play-world { position: relative; display: grid; }
 .play-world__view {
+  --play-cards-width: min(100%, 820px);
   position: relative;
   isolation: isolate;
+  display: grid;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  gap: clamp(20px, 4dvh, 32px);
   padding-block: calc(var(--play-inset-y) + 25px) calc(var(--play-inset-y) - 6px);
   background: #18232a;
 }
@@ -698,10 +739,7 @@ dialog h2{color:var(--text-strong)}
 }
 .play-world__view[inert]::after { opacity: 1; }
 
-.play-world__view > .play-button { align-self: flex-start; }
-.play-world__hud { display: grid; gap: clamp(24px, 5dvh, 50px); justify-items: start; }
-.play-world__actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.play-world__hud .play-title { font-size: var(--play-menu-size); }
+.play-world__toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
 .play-world__objective { border-inline-start: 2px solid var(--play-accent); padding-inline-start: 14px; }
 .play-world__objective-label {
   margin-block-end: 5px;
@@ -709,6 +747,157 @@ dialog h2{color:var(--text-strong)}
   font: 600 13px/1.3 var(--play-label-font);
   letter-spacing: .15em;
   text-transform: uppercase;
+}
+
+.play-world__cards {
+  --play-cards-top-space: 4fr;
+  --play-notice-text-height: 20px;
+  --play-notice-padding: 8px;
+  --play-notice-gap: 24px;
+  --play-notice-height: calc(var(--play-notice-text-height) + 2 * var(--play-notice-padding));
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, var(--play-cards-top-space)) auto calc(var(--play-notice-gap) + var(--play-notice-height)) minmax(0, 1fr);
+  justify-items: center;
+}
+.play-world__notice {
+  position: absolute;
+  inset: 0;
+  grid-row: 3 / -1;
+  inline-size: 100%;
+  margin-block-start: var(--play-notice-gap);
+  display: grid;
+  grid-template-rows: minmax(0, 24px) var(--play-notice-height);
+  justify-items: center;
+  align-items: start;
+}
+.play-cards {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-row: 2;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.48fr) minmax(0, 1fr);
+  align-items: end;
+  inline-size: var(--play-cards-width);
+  gap: clamp(8px, 2.5cqi, 38px);
+}
+.play-cards::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline: -6%;
+  inset-block-end: 60px;
+  aspect-ratio: 7.5 / 1;
+  transform: translateY(50%);
+  background: radial-gradient(ellipse closest-side, #061018cc, #0b151a88 52%, transparent);
+  pointer-events: none;
+}
+.play-cards__item {
+  display: grid;
+  justify-items: center;
+  gap: clamp(7px, 1.5dvh, 15px);
+}
+.play-cards__item--scanner {
+  --play-card-scan-scale: 1.2;
+  --play-card-revealed-scale: 1.14;
+}
+.play-cards__art { position: relative; inline-size: 100%; aspect-ratio: 256 / 194; }
+.play-cards__light {
+  position: absolute;
+  inset-inline: -16%;
+  inset-block-end: -4%;
+  aspect-ratio: 316 / 278;
+  background: var(--play-podium, none) center / contain no-repeat;
+}
+.play-cards__card {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 29%;
+  inline-size: 80%;
+  margin-inline: auto;
+  aspect-ratio: 5 / 7;
+  perspective: 600px;
+  transform-origin: center bottom;
+  scale: 1;
+}
+.play-cards__item:not(.play-cards__item--scanner) .play-cards__card { inline-size: 96%; }
+.play-cards__faces {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(0deg);
+  transform-style: preserve-3d;
+}
+.play-cards__face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #718b99;
+  backface-visibility: hidden;
+}
+.play-cards__face--back { background: #293d51; }
+.play-cards__face--front {
+  display: grid;
+  place-items: center;
+  background: #325667;
+  color: #e4f2f5;
+  transform: rotateY(180deg);
+}
+.play-cards__face--front svg { inline-size: 42%; block-size: auto; }
+.play-cards__item[data-revealed] .play-cards__faces { transform: rotateY(180deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .play-cards__card { transition: scale 180ms ease-out; }
+  .play-cards__faces { transition: transform 230ms ease-out; }
+  .play-cards__item[data-revealed] .play-cards__faces {
+    transition: none;
+    animation: play-card-flip 620ms both;
+  }
+  .play-cards__item[data-scanning] .play-cards__card {
+    scale: calc(1 + (var(--play-card-scan-scale) - 1) * var(--play-card-charge, 0));
+    transition: none;
+    animation: play-card-rattle 120ms linear infinite;
+  }
+  .play-cards__item--scanner[data-revealed] .play-cards__card {
+    scale: var(--play-card-revealed-scale);
+    transition: none;
+    animation: play-reward-reveal 780ms ease-out both;
+  }
+
+  @keyframes play-card-flip {
+    from { transform: rotateY(0deg); animation-timing-function: ease-out; }
+    18% { transform: rotateY(-14deg); animation-timing-function: cubic-bezier(.43, .02, .25, 1); }
+    76% { transform: rotateY(198deg); animation-timing-function: ease-out; }
+    to { transform: rotateY(180deg); }
+  }
+
+  @keyframes play-reward-reveal {
+    0%, 15% { scale: var(--play-card-scan-scale); translate: 0 0; }
+    52% { scale: 1.26; translate: 0 -4%; }
+    80% { scale: 1.22; translate: 0 -2%; }
+    100% { scale: var(--play-card-revealed-scale); translate: 0 0; }
+  }
+
+  @keyframes play-card-rattle {
+    25% { translate: calc(-1px - 2px * var(--play-card-charge, 0)) 0; rotate: -1.6deg; }
+    75% { translate: calc(1px + 2px * var(--play-card-charge, 0)) 0; rotate: 1.6deg; }
+  }
+}
+.play-cards .play-button {
+  justify-content: center;
+  max-inline-size: 100%;
+  padding-inline: clamp(8px, 1.5cqi, 18px);
+  font-size: clamp(10px, 1.65cqi, 15px);
+  text-align: center;
+}
+.play-inventory h3 {
+  margin: 0;
+  color: var(--play-accent);
+  font: 600 13px/1.3 var(--play-label-font);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.play-scan { touch-action: none; user-select: none; }
+.play-scan::after {
+  background: linear-gradient(to right, #644a23 var(--hold-progress, 0%), var(--play-button-fill) var(--hold-progress, 0%));
 }
 
 .play-pause {
@@ -782,6 +971,7 @@ dialog h2{color:var(--text-strong)}
 .play-settings-panel[aria-hidden="true"] { visibility: hidden; }
 .play-options[hidden] { display: none; }
 .play-setting { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 15px; border-block-end: 1px solid var(--play-line); }
+.play-setting:focus-within { background: #1b2b32; }
 .play-settings-panel > .play-setting:last-child { border-block-end: 0; }
 .play-setting input[type="checkbox"] { appearance: none; display: grid; place-items: center; flex: none; inline-size: 20px; block-size: 20px; margin: 0; border: 1px solid var(--play-control); border-radius: 0; background: transparent; cursor: pointer; }
 .play-setting input[type="checkbox"]:checked { border-color: var(--play-accent); }
@@ -809,7 +999,15 @@ dialog h2{color:var(--text-strong)}
 .play-options button:hover, .play-options button:focus-visible { background: #22353d; }
 .play-options button[aria-selected="true"] { color: var(--play-accent); border-inline-start-color: var(--play-accent); }
 .play-message { position: absolute; inset-block-end: 26px; inset-inline-end: 30px; margin: 0; max-inline-size: calc(100% - 60px); padding: 10px 16px; background: var(--play-panel); border-inline-start: 2px solid var(--play-accent); color: var(--play-ink); font: 14px/1.4 var(--play-label-font); pointer-events: none; }
+.play-world__notice .play-message {
+  position: static;
+  grid-row: 2;
+  max-inline-size: 100%;
+  padding-block: var(--play-notice-padding);
+  text-align: center;
+}
 .play-message[data-kind="info"] { border-inline-start-color: #8ac5d1; }
+.play-world__notice .play-message[data-kind="success"] { border-inline-start-color: #a1dbab; }
 .play-message:empty { padding: 0; border: 0; }
 .play-dialog { inline-size: min(440px, calc(100dvw - 40px)); max-block-size: calc(100dvh - 40px); overflow: auto; padding: 32px; border: 1px solid var(--play-control); border-block-start: 3px solid var(--play-accent); border-radius: 0; color: var(--play-ink); background: var(--play-panel); box-shadow: 0 16px 60px #0008; }
 .play-dialog .play-title { font-size: 32px; }
@@ -818,11 +1016,171 @@ dialog h2{color:var(--text-strong)}
 .play-dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 12px; }
 .play-dialog:modal { overscroll-behavior: contain; }
 .play-dialog::backdrop { background: #04080cc4; overflow: hidden; overscroll-behavior: contain; }
+
+.play-dialog.play-inventory {
+  inline-size: min(560px, calc(100dvw - 24px));
+  max-inline-size: none;
+  overflow-x: hidden;
+  padding: clamp(12px, 3.5vw, 24px);
+}
+.play-inventory::backdrop { background: #04080c70; }
+.play-inventory__header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-block-end: 16px; }
+.play-inventory .play-title { font-size: clamp(24px, 5.5vw, 32px); }
+.play-inventory__close { inline-size: 44px; justify-content: center; padding: 0; }
+.play-inventory__close svg { inline-size: 20px; block-size: 20px; }
+.play-inventory__contents { display: grid; gap: 16px; }
+.play-inventory__section { display: grid; gap: 8px; }
+.play-inventory__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--inventory-columns), minmax(0, 1fr));
+  grid-auto-rows: clamp(68px, 16vw, 84px);
+  gap: 5px;
+}
+.play-inventory__slot {
+  display: grid;
+  min-inline-size: 0;
+  min-block-size: 0;
+  border: 1px solid var(--play-line);
+  background: var(--play-base);
+}
+.play-inventory__slot.is-targeted { border-color: var(--play-accent); }
+.play-inventory__slot.is-blocked { border-color: #e5a099; }
+.play-inventory__slot[aria-disabled="true"] { place-items: center; background: var(--play-panel); color: var(--play-muted); }
+.play-inventory__slot[aria-disabled="true"] svg { inline-size: 22px; }
+.play-item {
+  --item-color: #e8c985;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  position: relative;
+  min-inline-size: 0;
+  padding: 4px 2px;
+  background: linear-gradient(160deg, #22343b, #142027);
+  color: var(--play-ink);
+  font: 600 clamp(10px, 2.4vw, 12px)/1.15 var(--play-label-font);
+  text-align: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.play-item[data-kind="tonic"] { --item-color: #eb9d9c; }
+.play-item[data-kind="map"] { --item-color: #acc9ae; }
+.play-item[data-kind="rations"] { --item-color: #9dc9d4; }
+.play-item[data-kind="torch"] { --item-color: #ffba78; }
+.play-item svg { inline-size: clamp(22px, 5vw, 32px); color: var(--item-color); }
+.play-item small {
+  position: absolute;
+  inset: 3px 4px auto auto;
+  padding-inline: 3px;
+  background: var(--play-panel);
+  color: var(--play-ink);
+  font: inherit;
+}
+.play-item:hover { background: #293d45; }
+.play-item.is-held { z-index: 1; pointer-events: none; }
+.play-inventory__contents[data-dragging="pointer"] { cursor: grabbing; overflow: clip; overflow-clip-margin: 6px; }
+.play-inventory__status, .play-scan-status { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+.play-log-slot {
+  position: absolute;
+  grid-area: 1 / 1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 2;
+  display: grid;
+  place-items: start end;
+  inline-size: min(564px, 100%);
+  padding: 12px 12px 0;
+  pointer-events: none;
+}
+.play-log-slot:has(.play-log[open]) {
+  position: var(--play-log-open-position, absolute);
+  justify-self: end;
+  /* Reserve the full feed height so hover events cannot move game controls. */
+  min-block-size: calc(var(--play-log-rows-size) + 1.45 * var(--play-log-font-size) + 26px);
+}
+.play-log {
+  position: relative;
+  border: 1px solid var(--play-line);
+  background: var(--play-panel);
+  color: var(--play-ink);
+  font: var(--play-log-font-size)/1.45 var(--play-label-font);
+  pointer-events: auto;
+}
+.play-log[open] { inline-size: 100%; }
+.play-log summary { padding: 6px 9px; color: var(--play-accent); cursor: pointer; }
+.play-log[open] summary { padding-inline-end: 64px; }
+.play-log__clear {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--play-line);
+  background: transparent;
+  color: var(--play-ink);
+  font: inherit;
+}
+.play-log__clear:enabled:hover { border-color: var(--play-accent); color: var(--play-accent); }
+.play-log__clear:disabled { color: var(--play-control); }
+.play-scene .play-log__clear:focus-visible { outline-offset: 0; }
+.play-log ol { max-block-size: var(--play-log-rows-size); overflow: clip; margin: 0; padding: 0; list-style: none; }
+.play-log ol:empty { display: none; }
+.play-log li {
+  display: grid;
+  grid-template-columns: 25ch minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  block-size: var(--play-log-row-size);
+  padding-inline: 8px;
+  border-block-start: 1px solid var(--play-line);
+  overflow: clip;
+  white-space: nowrap;
+}
+.play-log code { font: inherit; }
+.play-log li span { overflow: hidden; text-overflow: ellipsis; }
+.play-log li span, .play-log p { color: var(--play-muted); }
+.play-log p { margin: 0; padding: 5px 8px; border-block-start: 1px solid var(--play-line); }
+.play-log ol:not(:empty) ~ p { display: none; }
+@container (width < 1350px) {
+  .play-log-slot { --play-log-open-position: relative; }
+}
+@media (height < 800px) {
+  .play-log-slot { --play-log-open-position: relative; }
+  .play-scene:has(.play-log[open]) .play-world__view {
+    --play-cards-width: min(100%, clamp(260px, calc(100dvh - 340px), 480px));
+    gap: 4px;
+    padding-block: 4px 2px;
+  }
+  .play-scene:has(.play-log[open]) .play-world__cards {
+    --play-notice-padding: 5px;
+    --play-notice-gap: 18px;
+  }
+  .play-scene:has(.play-log[open]) .play-cards .play-button { padding-inline: 8px; font-size: 11px; }
+}
 @container (max-width: 520px) {
+  .play-world__cards {
+    --play-cards-top-space: 2.5fr;
+    --play-notice-text-height: 40px;
+  }
   .play-setting { gap: 12px; flex-wrap: wrap; }
   .play-setting--range { grid-template-columns: 1fr; gap: 8px; }
   .play-tabs button { padding-inline: 10px; font-size: 12px; }
   .play-start .play-title { letter-spacing: .07em; }
+  .play-world__view { gap: 20px; padding-block: 28px 22px; }
+}
+@media (width < 1100px) {
+  body:has(#game-view:not([hidden])) {
+    min-width: 0;
+  }
+  body:has(#game-view:not([hidden])) .app-header__navigation {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  body:has(#game-view:not([hidden])) .app-header__controls {
+    display: none;
+  }
 }
 @media (forced-colors: active) {
   .play-scene { --play-base: Canvas; --play-ink: CanvasText; --play-muted: GrayText; --play-accent: Highlight; --play-line: ButtonText; --play-control: ButtonText; --play-panel: Canvas; --play-drawer: Canvas; }
@@ -830,6 +1188,7 @@ dialog h2{color:var(--text-strong)}
   .play-loading__progress { appearance: auto; }
   .play-button { border: 1px solid ButtonText; color: ButtonText; }
   .play-button::before, .play-button::after { display: none; }
+  .play-scan { background: linear-gradient(to right, Highlight var(--hold-progress, 0%), Canvas var(--hold-progress, 0%)); forced-color-adjust: none; }
   .play-scene .play-button:focus-visible { outline: 2px solid Highlight; }
   .play-setting input[type="range"]::-webkit-slider-runnable-track { background: Canvas; border: 1px solid ButtonText; }
   .play-setting input[type="range"]::-webkit-slider-thumb { background: Highlight; border: 1px solid ButtonText; }
@@ -891,7 +1250,7 @@ dialog h2{color:var(--text-strong)}
         <aside class="panel panel--events" aria-labelledby="events-heading"><div class="panel-heading"><h2 id="events-heading">Events</h2></div><div class="slot-list" id="slot-list"></div></aside>
       </div>
     </section>
-    <section id="game-view" hidden aria-label="Game"><div id="play-host"></div></section>
+    <section id="game-view" hidden aria-label="Game"><div id="play-host" style="--play-podium: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzE2IiBoZWlnaHQ9IjI3OCIgdmlld0JveD0iMCAwIDMxNiAyNzgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMF8xMTcxXzU5OCkiPgo8cGF0aCBkPSJNMTU4IDIzOUMyMDIuMTgzIDIzOSAyMzggMjI5LjU5OCAyMzggMjE4QzIzOCAyMDYuNDAyIDIwMi4xODMgMTk3IDE1OCAxOTdDMTEzLjgxNyAxOTcgNzggMjA2LjQwMiA3OCAyMThDNzggMjI5LjU5OCAxMTMuODE3IDIzOSAxNTggMjM5WiIgZmlsbD0idXJsKCNwYWludDBfcmFkaWFsXzExNzFfNTk4KSIvPgo8cGF0aCBkPSJNNTkuOTkyNSAyMjhMMCA3MEgzMTZMMjU3Ljc4OSAyMjYuNDQ2QzI1Ny43ODkgMjI2LjQ0NiAyNDEuNzUyIDIwMi4wOTggMTU5LjE4OCAyMDIuMDk4Qzc2LjYyNDEgMjAyLjA5OCA1OS45OTI1IDIyOCA1OS45OTI1IDIyOFoiIGZpbGw9InVybCgjcGFpbnQxX2xpbmVhcl8xMTcxXzU5OCkiLz4KPHBhdGggZD0iTTc1LjUgMjE5TDI1IDBIMjkxTDI0MiAyMTYuODQ2QzI0MiAyMTYuODQ2IDIyOC41IDE5NiAxNTkgMTk2Qzg5LjUgMTk2IDc1LjUgMjE5IDc1LjUgMjE5WiIgZmlsbD0idXJsKCNwYWludDJfbGluZWFyXzExNzFfNTk4KSIvPgo8ZyBmaWx0ZXI9InVybCgjZmlsdGVyMF9kXzExNzFfNTk4KSI+CjxwYXRoIGQ9Ik0xOTUuNjQyIDI2MC4xMTlMMTkwLjg2MiAyNjAuNTczQzE4MS4wOTggMjYxLjUwMSAxNzAuNzMyIDI2MiAxNjAgMjYyQzE0OS4yNjggMjYyIDEzOC45MDIgMjYxLjUwMSAxMjkuMTM4IDI2MC41NzNMMTI0LjM1OCAyNjAuMTE5TDEyNy4yOTQgMjU3LjE2TDEzMi4wNzMgMjU3LjYxNEMxNDAuODk3IDI1OC40NTMgMTUwLjI3NCAyNTguOTA1IDE2MCAyNTguOTA1QzE2OS43MjYgMjU4LjkwNSAxNzkuMTAzIDI1OC40NTMgMTg3LjkyNyAyNTcuNjE0TDE5Mi43MDYgMjU3LjE2TDE5NS42NDIgMjYwLjExOVpNNzYuMDMxMiAyNDMuMjY2Qzg0Ljk0MTIgMjQ4LjQ2MSA5OC43NDAyIDI1Mi43MzIgMTE1LjUyNSAyNTUuNDlMMTE5Ljk0MSAyNTYuMjE2TDExNS4yNTMgMjU4Ljk1TDExMC44MzYgMjU4LjIyNEM5Mi4yODY3IDI1NS4xNzcgNzcuMDQ0NiAyNTAuNDU5IDY3LjE5ODIgMjQ0LjcxN0w2NC44NTQ1IDI0My4zNUw3My42ODY1IDI0MS44OTlMNzYuMDMxMiAyNDMuMjY2Wk0yNTUuMTQ2IDI0My4zNUwyNTIuODAyIDI0NC43MTdDMjQyLjk1NSAyNTAuNDU5IDIyNy43MTMgMjU1LjE3NyAyMDkuMTY0IDI1OC4yMjRMMjA0Ljc0NyAyNTguOTVMMjAwLjA1OSAyNTYuMjE2TDIwNC40NzUgMjU1LjQ5QzIyMS4yNiAyNTIuNzMzIDIzNS4wNTkgMjQ4LjQ2MiAyNDMuOTY5IDI0My4yNjZMMjQ2LjMxMyAyNDEuODk5TDI1NS4xNDYgMjQzLjM1Wk01NSAyMjkuNUM1NSAyMjYuMTc4IDU2LjYxMjEgMjIyLjk3IDU5LjYxMDQgMjE5Ljk0N0w2MS4wNzgxIDIxOC40NjhMNzAuNjM3NyAyMTkuMzc3TDY5LjE2OTkgMjIwLjg1NkM2Ni40NjA0IDIyMy41ODcgNjUgMjI2LjQ4OSA2NSAyMjkuNUM2NSAyMzIuNTExIDY2LjQ2MDQgMjM1LjQxMyA2OS4xNjk5IDIzOC4xNDRMNzAuNjM3NyAyMzkuNjIzTDYxLjA3ODEgMjQwLjUzMkw1OS42MTA0IDIzOS4wNTNDNTYuNjEyMSAyMzYuMDMgNTUgMjMyLjgyMiA1NSAyMjkuNVpNMjU1IDIyOS41QzI1NSAyMjYuNDg5IDI1My41NCAyMjMuNTg3IDI1MC44MyAyMjAuODU2TDI0OS4zNjIgMjE5LjM3N0wyNTguOTIyIDIxOC40NjhMMjYwLjM5IDIxOS45NDdDMjYzLjM4OCAyMjIuOTcgMjY1IDIyNi4xNzggMjY1IDIyOS41QzI2NSAyMzIuODIyIDI2My4zODggMjM2LjAzIDI2MC4zOSAyMzkuMDUzTDI1OC45MjIgMjQwLjUzMkwyNDkuMzYyIDIzOS42MjNMMjUwLjgzIDIzOC4xNDRDMjUzLjU0IDIzNS40MTMgMjU1IDIzMi41MTEgMjU1IDIyOS41Wk0xMTkuOTQxIDIwMi43ODRMMTE1LjUyNSAyMDMuNTFDOTguNzQwMiAyMDYuMjY4IDg0Ljk0MTIgMjEwLjUzOSA3Ni4wMzEyIDIxNS43MzRMNzMuNjg2NSAyMTcuMTAxTDY0Ljg1NDUgMjE1LjY1TDY3LjE5ODIgMjE0LjI4M0M3Ny4wNDQ2IDIwOC41NDEgOTIuMjg2NyAyMDMuODIzIDExMC44MzYgMjAwLjc3NkwxMTUuMjUzIDIwMC4wNUwxMTkuOTQxIDIwMi43ODRaTTIwOS4xNjQgMjAwLjc3NkMyMjcuNzEzIDIwMy44MjMgMjQyLjk1NSAyMDguNTQxIDI1Mi44MDIgMjE0LjI4M0wyNTUuMTQ2IDIxNS42NUwyNDYuMzEzIDIxNy4xMDFMMjQzLjk2OSAyMTUuNzM0QzIzNS4wNTkgMjEwLjUzOSAyMjEuMjYxIDIwNi4yNjggMjA0LjQ3NiAyMDMuNTFMMjAwLjA1OSAyMDIuNzg0TDIwNC43NDcgMjAwLjA1TDIwOS4xNjQgMjAwLjc3NlpNMTYwIDE5N0MxNzAuNzMyIDE5NyAxODEuMDk4IDE5Ny40OTkgMTkwLjg2MiAxOTguNDI3TDE5NS42NDIgMTk4Ljg4MUwxOTIuNzA2IDIwMS44NEwxODcuOTI3IDIwMS4zODZDMTc5LjEwMyAyMDAuNTQ3IDE2OS43MjYgMjAwLjA5NSAxNjAgMjAwLjA5NUMxNTAuMjc0IDIwMC4wOTUgMTQwLjg5NyAyMDAuNTQ3IDEzMi4wNzMgMjAxLjM4NkwxMjcuMjk0IDIwMS44NEwxMjQuMzU4IDE5OC44ODFMMTI5LjEzOCAxOTguNDI3QzEzOC45MDIgMTk3LjQ5OSAxNDkuMjY4IDE5NyAxNjAgMTk3WiIgZmlsbD0iIzY0RTJFMiIvPgo8L2c+CjxnIGZpbHRlcj0idXJsKCNmaWx0ZXIxX2RkXzExNzFfNTk4KSI+CjxtYXNrIGlkPSJzdHJva2UwXzExNzFfNTk4IiBmaWxsPSJ3aGl0ZSI+CjxwYXRoIGQ9Ik0yNDUgMjIxQzI0NSAyMzUuOTEyIDIwNi45NDQgMjQ4IDE2MCAyNDhDMTEzLjA1NiAyNDggNzUgMjM1LjkxMiA3NSAyMjFDNzUgMjA2LjA4OCAxMTMuMDU2IDE5NCAxNjAgMTk0QzIwNi45NDQgMTk0IDI0NSAyMDYuMDg4IDI0NSAyMjFaIi8+CjwvbWFzaz4KPGVsbGlwc2UgY3g9IjE2MCIgY3k9IjIyMSIgcng9Ijg1IiByeT0iMjciIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlPSIjQjdGRkZGIiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiIG1hc2s9InVybCgjc3Ryb2tlMF8xMTcxXzU5OCkiLz4KPC9nPgo8L2c+CjxkZWZzPgo8ZmlsdGVyIGlkPSJmaWx0ZXIwX2RfMTE3MV81OTgiIHg9IjQ3IiB5PSIxOTAiIHdpZHRoPSIyMjYiIGhlaWdodD0iODEiIGZpbHRlclVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgY29sb3ItaW50ZXJwb2xhdGlvbi1maWx0ZXJzPSJzUkdCIj4KPGZlRmxvb2QgZmxvb2Qtb3BhY2l0eT0iMCIgcmVzdWx0PSJCYWNrZ3JvdW5kSW1hZ2VGaXgiLz4KPGZlQ29sb3JNYXRyaXggaW49IlNvdXJjZUFscGhhIiB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMTI3IDAiIHJlc3VsdD0iaGFyZEFscGhhIi8+CjxmZU9mZnNldCBkeT0iMSIvPgo8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI0Ii8+CjxmZUNvbXBvc2l0ZSBpbjI9ImhhcmRBbHBoYSIgb3BlcmF0b3I9Im91dCIvPgo8ZmVDb2xvck1hdHJpeCB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwLjQzMjY5MiAwIDAgMCAwIDAuODk1OTk0IDAgMCAwIDAgMSAwIDAgMCAxIDAiLz4KPGZlQmxlbmQgbW9kZT0ibm9ybWFsIiBpbjI9IkJhY2tncm91bmRJbWFnZUZpeCIgcmVzdWx0PSJlZmZlY3QxX2Ryb3BTaGFkb3dfMTE3MV81OTgiLz4KPGZlQmxlbmQgbW9kZT0ibm9ybWFsIiBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJlZmZlY3QxX2Ryb3BTaGFkb3dfMTE3MV81OTgiIHJlc3VsdD0ic2hhcGUiLz4KPC9maWx0ZXI+CjxmaWx0ZXIgaWQ9ImZpbHRlcjFfZGRfMTE3MV81OTgiIHg9IjU1IiB5PSIxNzUiIHdpZHRoPSIyMTAiIGhlaWdodD0iOTQiIGZpbHRlclVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgY29sb3ItaW50ZXJwb2xhdGlvbi1maWx0ZXJzPSJzUkdCIj4KPGZlRmxvb2QgZmxvb2Qtb3BhY2l0eT0iMCIgcmVzdWx0PSJCYWNrZ3JvdW5kSW1hZ2VGaXgiLz4KPGZlQ29sb3JNYXRyaXggaW49IlNvdXJjZUFscGhhIiB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMTI3IDAiIHJlc3VsdD0iaGFyZEFscGhhIi8+CjxmZU9mZnNldCBkeT0iMSIvPgo8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSIxMCIvPgo8ZmVDb21wb3NpdGUgaW4yPSJoYXJkQWxwaGEiIG9wZXJhdG9yPSJvdXQiLz4KPGZlQ29sb3JNYXRyaXggdHlwZT0ibWF0cml4IiB2YWx1ZXM9IjAgMCAwIDAgMC40MzI2OTIgMCAwIDAgMCAwLjg5NTk5NCAwIDAgMCAwIDEgMCAwIDAgMC45IDAiLz4KPGZlQmxlbmQgbW9kZT0ibm9ybWFsIiBpbjI9IkJhY2tncm91bmRJbWFnZUZpeCIgcmVzdWx0PSJlZmZlY3QxX2Ryb3BTaGFkb3dfMTE3MV81OTgiLz4KPGZlQ29sb3JNYXRyaXggaW49IlNvdXJjZUFscGhhIiB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMTI3IDAiIHJlc3VsdD0iaGFyZEFscGhhIi8+CjxmZU9mZnNldCBkeT0iMSIvPgo8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSIyLjUiLz4KPGZlQ29tcG9zaXRlIGluMj0iaGFyZEFscGhhIiBvcGVyYXRvcj0ib3V0Ii8+CjxmZUNvbG9yTWF0cml4IHR5cGU9Im1hdHJpeCIgdmFsdWVzPSIwIDAgMCAwIDAuNDMyNjkyIDAgMCAwIDAgMC44OTU5OTQgMCAwIDAgMCAxIDAgMCAwIDEgMCIvPgo8ZmVCbGVuZCBtb2RlPSJub3JtYWwiIGluMj0iZWZmZWN0MV9kcm9wU2hhZG93XzExNzFfNTk4IiByZXN1bHQ9ImVmZmVjdDJfZHJvcFNoYWRvd18xMTcxXzU5OCIvPgo8ZmVCbGVuZCBtb2RlPSJub3JtYWwiIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9ImVmZmVjdDJfZHJvcFNoYWRvd18xMTcxXzU5OCIgcmVzdWx0PSJzaGFwZSIvPgo8L2ZpbHRlcj4KPHJhZGlhbEdyYWRpZW50IGlkPSJwYWludDBfcmFkaWFsXzExNzFfNTk4IiBjeD0iMCIgY3k9IjAiIHI9IjEiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiBncmFkaWVudFRyYW5zZm9ybT0idHJhbnNsYXRlKDE1OCAyMTgpIHNjYWxlKDgwIDIxKSI+CjxzdG9wIHN0b3AtY29sb3I9IiM0RUU2RjkiIHN0b3Atb3BhY2l0eT0iMC45Ii8+CjxzdG9wIG9mZnNldD0iMC4zMTczMDgiIHN0b3AtY29sb3I9IiM0RUU2RjkiIHN0b3Atb3BhY2l0eT0iMC41Ii8+CjxzdG9wIG9mZnNldD0iMC42OTIzMDgiIHN0b3AtY29sb3I9IiMxN0JERTMiIHN0b3Atb3BhY2l0eT0iMC4xNSIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxN0JERTMiIHN0b3Atb3BhY2l0eT0iMCIvPgo8L3JhZGlhbEdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MV9saW5lYXJfMTE3MV81OTgiIHgxPSIxNTQuMTg1IiB5MT0iMjI2Ljk2NiIgeDI9IjE1NC4xODUiIHkyPSI3MCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjMkNFOEZGIiBzdG9wLW9wYWNpdHk9IjAuMTIiLz4KPHN0b3Agb2Zmc2V0PSIwLjE5NzExNSIgc3RvcC1jb2xvcj0iIzE3QkRFMyIgc3RvcC1vcGFjaXR5PSIwLjEyIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzE3QkRFMyIgc3RvcC1vcGFjaXR5PSIwIi8+CjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0icGFpbnQyX2xpbmVhcl8xMTcxXzU5OCIgeDE9IjE1NC43ODkiIHkxPSIyMTcuNTY2IiB4Mj0iMTU0Ljc4OSIgeTI9Ii0xLjU2NzA4ZS0wNiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjMkNFOEZGIiBzdG9wLW9wYWNpdHk9IjAuMjQiLz4KPHN0b3Agb2Zmc2V0PSIwLjQyNzg4NSIgc3RvcC1jb2xvcj0iIzE3QkRFMyIgc3RvcC1vcGFjaXR5PSIwLjEyIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzE3QkRFMyIgc3RvcC1vcGFjaXR5PSIwIi8+CjwvbGluZWFyR3JhZGllbnQ+CjxjbGlwUGF0aCBpZD0iY2xpcDBfMTE3MV81OTgiPgo8cmVjdCB3aWR0aD0iMzE2IiBoZWlnaHQ9IjI3OCIgZmlsbD0id2hpdGUiLz4KPC9jbGlwUGF0aD4KPC9kZWZzPgo8L3N2Zz4K')"></div></section>
     <section id="export-view" hidden aria-label="Export"><p id="export-summary"></p><div class="export-table-wrap" role="region" aria-label="Sound export table" tabindex="0"><table class="export-table"><thead><tr><th scope="col">Event</th><th scope="col">Event key</th><th scope="col">Source file</th><th scope="col">Custom name</th><th scope="col">Output file</th><th scope="col">Status</th></tr></thead><tbody id="export-rows"></tbody></table></div></section>
   </main>
   <svg class="wires" id="wires" aria-hidden="true"></svg>
@@ -912,9 +1271,12 @@ dialog h2{color:var(--text-strong)}
       <section data-help-view="game" hidden>
         <p>Test your shared sound assignments in a game-style menu and settings flow.</p>
         <ol>
-          <li>Select <strong>Play</strong>, then explore the main menu, <strong>New game</strong>, and <strong>Settings</strong>.</li>
+          <li>Select <strong>Press to play</strong>, then use the arrow keys to move through the menu and <kbd>Enter</kbd> or <kbd>Space</kbd> to activate a button.</li>
           <li>Use buttons, tabs, checkboxes, sliders, and scrolling lists to hear the sounds assigned in Playground.</li>
-          <li>In the scene, <strong>Read marker</strong> plays Info and <strong>Open gate</strong> plays Warning.</li>
+          <li>In <strong>Settings</strong>, use <kbd>↑</kbd> and <kbd>↓</kbd> to select a setting, <kbd>←</kbd> and <kbd>→</kbd> to adjust it, and <kbd>Q</kbd> and <kbd>E</kbd> to switch tabs.</li>
+          <li>Turn over the small cards with <strong>Open</strong> for Info and Warning. Use <strong>Hold to scan</strong> to reveal the reward card and play Success.</li>
+          <li>Open <strong>Inventory</strong> with its button or <kbd>I</kbd> to hear dialog sounds. Try moving an item to an empty or locked slot.</li>
+          <li>Expand <strong>Event log</strong> to see recent Game events and which audio files played.</li>
           <li>Press <kbd>Esc</kbd> to pause the scene, return from settings, or dismiss a dialog. Adjust <strong>UI volume</strong> to change actual playback volume.</li>
           <li>Return to <strong>Playground</strong> to change assignments, then come back to test them.</li>
         </ol>
@@ -953,7 +1315,10 @@ dialog h2{color:var(--text-strong)}
       ['ui_slider_drag_start', 'Slider · start'], ['ui_slider_change', 'Slider · change'], ['ui_slider_drag_end', 'Slider · end']
     ]],
     ['Scrolling', [['ui_scroll_step', 'Scrolling · step'], ['ui_scroll_boundary', 'Scrolling · boundary']]],
-    ['Notifications', [['ui_notification_info', 'Notification · info'], ['ui_notification_success', 'Notification · success'], ['ui_notification_warning', 'Notification · warning']]]
+    ['Notifications', [['ui_notification_info', 'Notification · info'], ['ui_notification_success', 'Notification · success'], ['ui_notification_warning', 'Notification · warning']]],
+    ['Focus', [['ui_focus_move', 'Focus Move']]],
+    ['Hold', [['ui_hold_start', 'Hold Start'], ['ui_hold_progress', 'Hold Progress'], ['ui_hold_complete', 'Hold Complete'], ['ui_hold_cancel', 'Hold Cancel']]],
+    ['Drag & Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']]]
   ];
   const EVENTS = Object.freeze(groups.flatMap(([group, definitions]) => definitions.map(([id, label]) => Object.freeze({ id, label, group }))));
 
@@ -1466,6 +1831,7 @@ dialog h2{color:var(--text-strong)}
         };
         try { source.start(); }
         catch (error) { halt(key); throw error; }
+        return true;
       },
       stop(id) { halt(`event:${id}`); halt(`preview:${id}`); },
       stopAll,
@@ -1637,7 +2003,7 @@ dialog h2{color:var(--text-strong)}
 
 ;
 /*
- * cable, check, folder-open, plus, and save icons from Lucide: https://lucide.dev/icons/
+ * cable, check, folder-open, plus, save, and sword icons from Lucide: https://lucide.dev/icons/
  * ISC License
  * Copyright (c) 2026 Lucide Icons and Contributors
  *
@@ -1696,6 +2062,7 @@ dialog h2{color:var(--text-strong)}
     window: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     'lucide-check': '<path d="M20 6 9 17l-5-5"/>',
+    sword: '<path d="m11 19-6-6"/><path d="m5 21-2-2"/><path d="m8 16-4 4"/><path d="M9.5 17.5 20.414 6.586A2 2 0 0021 5.172V3h-2.172a2 2 0 00-1.414.586L6.5 14.5"/>',
     grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
     warning: '<path d="m12 3 10 18H2ZM12 9v4M12 17h.01"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -1711,13 +2078,292 @@ dialog h2{color:var(--text-strong)}
     template.innerHTML = markup(name);
     return template.content.firstElementChild;
   }
-  globalThis.SFXIcons = Object.freeze({ markup, create });
+  const notifications = Object.freeze({
+    info: '<svg class="game-notification-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6"/><path d="M8 7v4"/><circle cx="8" cy="4.7" r=".6" fill="currentColor" stroke="none"/></svg>',
+    success: markup('check'),
+    warning: markup('warning')
+  });
+  globalThis.SFXIcons = Object.freeze({ markup, create, notifications });
 })();
 
 ;
 (() => {
   'use strict';
+  const eventLogLimit = 10;
+  const settingControlSelector = '[data-play-setting], [data-play-action="select"]';
+  const qualityLevels = ['Low', 'Medium', 'High', 'Ultra'];
   let instance = 0;
+
+  function capturePointer(control, canStart, start, end) {
+    control.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || !event.isPrimary || !canStart()) return;
+      event.preventDefault();
+      control.focus({ preventScroll: true });
+      control.setPointerCapture(event.pointerId);
+      start(event);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      control.addEventListener(type, end);
+    }
+  }
+
+  function mountScanner(card, { send, canInteract, onComplete }) {
+    const scan = card.querySelector('.play-scan');
+    const status = card.querySelector('.play-scan-status');
+    const holdDuration = 1000;
+    let hold = null;
+    let holdFrame = 0;
+
+    function stopCardMotion() {
+      delete card.dataset.scanning;
+      card.style.removeProperty('--play-card-charge');
+    }
+
+    function updateHold() {
+      const progress = Math.min(1, (performance.now() - hold.start) / holdDuration);
+      scan.style.setProperty('--hold-progress', `${progress * 100}%`);
+      card.style.setProperty('--play-card-charge', progress);
+      if (progress >= .5 && !hold.passedThreshold) {
+        hold.passedThreshold = true;
+        send('ui_hold_progress');
+      }
+      if (progress === 1 && !hold.complete) {
+        hold.complete = true;
+        stopCardMotion();
+        card.dataset.revealed = '';
+        status.textContent = '';
+        send('ui_hold_complete');
+        onComplete();
+      }
+    }
+
+    function drawHold() {
+      updateHold();
+      if (!hold.complete) holdFrame = requestAnimationFrame(drawHold);
+    }
+
+    function startHold(input) {
+      hold = { ...input, start: performance.now(), passedThreshold: false, complete: false };
+      delete card.dataset.revealed;
+      card.dataset.scanning = '';
+      status.textContent = 'Scanning…';
+      send('ui_hold_start');
+      holdFrame = requestAnimationFrame(drawHold);
+    }
+
+    function finishHold({ released = false, notify = true } = {}) {
+      cancelAnimationFrame(holdFrame);
+      if (released && !hold.complete) updateHold();
+      const { pointerId, complete } = hold;
+      hold = null;
+      stopCardMotion();
+      scan.style.removeProperty('--hold-progress');
+      if (pointerId !== undefined && scan.hasPointerCapture(pointerId)) scan.releasePointerCapture(pointerId);
+      if (!complete) {
+        status.textContent = notify ? 'Scan canceled.' : '';
+        if (notify) send('ui_hold_cancel');
+      }
+    }
+
+    function cancel(notify = false) {
+      if (!hold) return false;
+      finishHold({ notify });
+      return true;
+    }
+
+    capturePointer(scan, () => !hold && canInteract(), event => startHold({ pointerId: event.pointerId }), event => {
+      if (event.pointerId === hold?.pointerId) finishHold({ released: event.type === 'pointerup' });
+    });
+    scan.addEventListener('keydown', event => {
+      if (!canInteract() || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (!event.repeat && !hold) startHold({ key: event.key });
+    });
+    scan.addEventListener('keyup', event => {
+      if (event.key === hold?.key) {
+        event.preventDefault();
+        finishHold({ released: true });
+      }
+    });
+    scan.addEventListener('blur', () => { if (hold?.key) cancel(); });
+    return { cancel };
+  }
+
+  const cardArt = kind => `<div class="play-cards__art" aria-hidden="true">
+    <div class="play-cards__light"></div>
+    <div class="play-cards__card">
+      <div class="play-cards__faces">
+        <div class="play-cards__face play-cards__face--back"></div>
+        <div class="play-cards__face play-cards__face--front">${SFXIcons.notifications[kind]}</div>
+      </div>
+    </div>
+  </div>`;
+
+  const inventoryColumns = 4;
+  const inventoryItems = {
+    'pack-1': { name: 'Healing tonic', count: 3, kind: 'tonic', icon: '<path d="M9 3h6v4H9zM10 7v3l-5 5a4 4 0 0 0 3 6h8a4 4 0 0 0 3-6l-5-5V7M6 16h12"/>' },
+    'pack-3': { name: 'Field map', kind: 'map', icon: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16M6 10v3m6-2v2"/>' },
+    'pack-6': { name: 'Rations', count: 2, kind: 'rations', icon: '<path d="m4 8 8-4 8 4v10l-8 3-8-3zM4 8l8 3 8-3m-8 3v10M8 6l8 4v4"/>' },
+    'belt-1': { name: 'Iron key', kind: 'key', icon: '<path d="M15.5 3a5.5 5.5 0 0 0-5.2 7.3L3 17.6V21h4v-3h3v-3l1.7-1.7A5.5 5.5 0 1 0 15.5 3z"/><circle cx="16.5" cy="7.5" r="1.5"/>' },
+    'belt-3': { name: 'Torch', count: 2, kind: 'torch', icon: '<path d="M13 3c0 3-4 4-4 7a3 3 0 0 0 6 0c0-1.4-1-2.6-2-3m-5 7h8m-7 0 1.5 7h3l1.5-7"/>' }
+  };
+
+  function inventoryGrid(id, label, prefix, count) {
+    const headingId = `${id}-${prefix}`;
+    const slots = Array.from({ length: count }, (_, index) => {
+      const item = inventoryItems[`${prefix}-${index + 1}`];
+      if (prefix === 'belt' && index === count - 1) {
+        return `<div class="play-inventory__slot" role="group" tabindex="-1" aria-disabled="true" data-slot-label="${label} slot ${index + 1}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="10" width="12" height="10" rx="1"/><path d="M9 10V7a3 3 0 0 1 6 0v3m-3 4v2"/>
+          </svg>
+        </div>`;
+      }
+      return `<div class="play-inventory__slot" role="group" tabindex="-1" data-slot-label="${label} slot ${index + 1}">${item ? `
+        <button type="button" class="play-item" data-kind="${item.kind}" data-name="${item.name}" aria-label="${item.name}${item.count ? `, quantity ${item.count}` : ''}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${item.icon}</svg>
+          <span>${item.name}</span>${item.count ? `<small>${item.count}</small>` : ''}
+        </button>` : ''}</div>`;
+    }).join('');
+    return `<section class="play-inventory__section" aria-labelledby="${headingId}">
+      <h3 id="${headingId}">${label}</h3>
+      <div class="play-inventory__grid">${slots}</div>
+    </section>`;
+  }
+
+  function mountInventory(dialog, { send, canInteract }) {
+    const contents = dialog.querySelector('.play-inventory__contents');
+    const status = dialog.querySelector('.play-inventory__status');
+    const slots = [...contents.querySelectorAll('.play-inventory__slot')];
+    const homes = [...contents.querySelectorAll('.play-item')].map(item => [item, item.parentElement]);
+    let drag = null;
+    let target = null;
+
+    function isLocked(slot) {
+      return slot.getAttribute('aria-disabled') === 'true';
+    }
+
+    function isBlocked(slot, item) {
+      return isLocked(slot) || (slot.firstElementChild !== null && slot.firstElementChild !== item);
+    }
+
+    function updateSlot(slot) {
+      const occupant = isLocked(slot) ? 'locked' : slot.firstElementChild?.getAttribute('aria-label') || 'empty';
+      slot.setAttribute('aria-label', `${slot.dataset.slotLabel}, ${occupant}`);
+    }
+
+    function markSlot(slot) {
+      if (target === slot) return;
+      target?.classList.remove('is-targeted', 'is-blocked');
+      target = slot;
+      if (target) {
+        target.classList.add('is-targeted');
+        if (isBlocked(target, drag.item)) target.classList.add('is-blocked');
+      }
+    }
+
+    function slotAt(event) {
+      const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('.play-inventory__slot');
+      return slots.includes(slot) ? slot : null;
+    }
+
+    function startDrag(item, input = {}) {
+      drag = { item, ...input };
+      contents.dataset.dragging = input.pointerId === undefined ? 'keyboard' : 'pointer';
+      status.textContent = '';
+      send('ui_drag_start');
+    }
+
+    function finishDrag(slot, restoreFocus = false, notify = true) {
+      const { item, pointerId } = drag;
+      const origin = item.parentElement;
+      drag = null;
+      delete contents.dataset.dragging;
+      markSlot(null);
+      item.classList.remove('is-held');
+      item.style.removeProperty('translate');
+      if (pointerId !== undefined && item.hasPointerCapture(pointerId)) item.releasePointerCapture(pointerId);
+      if (!slot || slot === origin) {
+        status.textContent = notify ? 'Move canceled.' : '';
+      } else if (isBlocked(slot, item)) {
+        status.textContent = `${slot.dataset.slotLabel} is ${isLocked(slot) ? 'locked' : 'occupied'}.`;
+        send('ui_drop_invalid');
+      } else {
+        slot.append(item);
+        updateSlot(origin);
+        updateSlot(slot);
+        status.textContent = `${item.dataset.name} moved to ${slot.dataset.slotLabel.toLowerCase()}.`;
+        send('ui_drop_valid');
+      }
+      if (restoreFocus) item.focus({ preventScroll: true });
+    }
+
+    function cancel(restoreFocus = false) {
+      if (!drag) return false;
+      finishDrag(null, restoreFocus, restoreFocus);
+      return true;
+    }
+
+    for (const [item] of homes) {
+      capturePointer(item, () => !drag && canInteract(), event => {
+        startDrag(item, { pointerId: event.pointerId, x: event.clientX, y: event.clientY });
+        item.classList.add('is-held');
+      }, event => {
+        if (event.pointerId === drag?.pointerId) finishDrag(event.type === 'pointerup' ? slotAt(event) : null);
+      });
+      item.addEventListener('pointermove', event => {
+        if (event.pointerId !== drag?.pointerId) return;
+        item.style.translate = `${event.clientX - drag.x}px ${event.clientY - drag.y}px`;
+        markSlot(slotAt(event));
+      });
+    }
+
+    dialog.addEventListener('keydown', event => {
+      if (!canInteract() || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'Escape') {
+        if (event.repeat || cancel(true)) event.preventDefault();
+        return;
+      }
+      if (!contents.contains(event.target) || drag?.pointerId !== undefined) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (drag) finishDrag(target, true);
+        else if (event.target.matches('.play-item')) {
+          startDrag(event.target);
+          markSlot(event.target.parentElement);
+          target.focus();
+        }
+      } else if (drag) {
+        const index = slots.indexOf(target);
+        const column = index % inventoryColumns;
+        const step = {
+          ArrowUp: -inventoryColumns, ArrowDown: inventoryColumns,
+          ArrowLeft: column > 0 ? -1 : 0, ArrowRight: column < inventoryColumns - 1 ? 1 : 0
+        }[event.key];
+        if (step === undefined) return;
+        event.preventDefault();
+        const next = slots[index + step];
+        if (next && next !== target) {
+          markSlot(next);
+          next.focus();
+        }
+      }
+    });
+    contents.addEventListener('focusout', event => {
+      if (drag && drag.pointerId === undefined && event.relatedTarget !== target) cancel();
+    });
+    slots.forEach(updateSlot);
+    return {
+      cancel,
+      reset() {
+        for (const [item, slot] of homes) slot.append(item);
+        slots.forEach(updateSlot);
+        status.textContent = '';
+      }
+    };
+  }
 
   function create(host, { onEvent, onVolume = () => {} }) {
     const id = `sfx-play-${++instance}`;
@@ -1739,13 +2385,22 @@ dialog h2{color:var(--text-strong)}
     let selectOpen = false;
     let sliderPointer = null;
     let lastSliderSound = -Infinity;
+    let scanner = null;
     const scrollStates = new WeakMap();
     const button = (action, label, { hover = 'ui_button_hover', attributes = '', primary = false } = {}) =>
       `<button type="button" class="play-button${primary ? ' play-button--primary' : ''}" data-play-action="${action}" data-play-hover="${hover}" ${attributes}>${label}</button>`;
-    host.innerHTML = `<div class="play-scene">
+    host.innerHTML = `<div class="play-scene" style="--play-log-limit: ${eventLogLimit}">
       <div class="play-content"></div>
       <div class="play-content play-content--outgoing" inert aria-hidden="true"></div>
       <p class="play-message" role="status" aria-atomic="true"></p>
+      <div class="play-log-slot">
+        <details class="play-log" ${matchMedia('(width > 640px)').matches ? 'open' : ''}>
+          <summary>Event log</summary>
+          <button type="button" class="play-log__clear" disabled>Clear</button>
+          <ol aria-label="Recent game events"></ol>
+          <p>No events yet</p>
+        </details>
+      </div>
       <dialog class="play-dialog" id="${id}-credits" aria-labelledby="${id}-credits-title" aria-describedby="${id}-credits-description" closedby="any">
         <h2 class="play-title" id="${id}-credits-title">Credits</h2>
         <ul class="play-credits__list" id="${id}-credits-description">
@@ -1763,17 +2418,102 @@ dialog h2{color:var(--text-strong)}
           <button class="play-button play-button--primary" value="return" data-play-hover="ui_button_hover" data-play-sound="ui_button_click">Return to menu</button>
         </form>
       </dialog>
+      <dialog class="play-dialog play-inventory" id="${id}-inventory" aria-labelledby="${id}-inventory-title"
+        aria-describedby="${id}-inventory-hint" closedby="any" style="--inventory-columns:${inventoryColumns}">
+        <header class="play-inventory__header">
+          <h2 class="play-title" id="${id}-inventory-title">Inventory</h2>
+          <form method="dialog" class="play-dialog-actions">
+            <button class="play-button play-inventory__close" aria-label="Close" data-play-hover="ui_button_hover" data-play-sound="ui_close_click" autofocus>${SFXIcons.markup('close')}</button>
+          </form>
+        </header>
+        <p id="${id}-inventory-hint" hidden>Use Enter to grab or drop, arrow keys to select a slot, and Escape to cancel.</p>
+        <div class="play-inventory__contents">
+          ${inventoryGrid(id, 'Backpack', 'pack', inventoryColumns * 3)}
+          ${inventoryGrid(id, 'Quick access', 'belt', inventoryColumns)}
+        </div>
+        <p class="play-inventory__status" aria-live="polite"></p>
+      </dialog>
     </div>`;
     const root = host.querySelector('.play-scene');
     const content = root.querySelector('.play-content');
     const fade = root.querySelector('.play-content--outgoing');
     const message = root.querySelector('.play-message');
+    const log = root.querySelector('.play-log');
+    const eventLog = log.querySelector('ol');
+    const clearLogButton = log.querySelector('.play-log__clear');
     const credits = root.querySelector(`#${id}-credits`);
     const confirmMenu = root.querySelector(`#${id}-confirm-menu`);
-    const dialogs = [credits, confirmMenu];
+    const inventoryDialog = root.querySelector(`#${id}-inventory`);
+    const dialogs = [credits, confirmMenu, inventoryDialog];
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const listen = (target, type, handler, options = {}) => target.addEventListener(type, handler, { ...options, signal });
-    const send = eventId => { if (active) onEvent(eventId); };
+    listen(clearLogButton, 'click', () => {
+      eventLog.replaceChildren();
+      if (document.activeElement === clearLogButton) log.querySelector('summary').focus({ preventScroll: true });
+      clearLogButton.disabled = true;
+    });
+    function send(eventId) {
+      if (!active) return;
+      const playback = onEvent(eventId);
+      if (playback === undefined) return;
+      const row = document.createElement('li');
+      const event = document.createElement('code');
+      const file = document.createElement('span');
+      event.textContent = eventId;
+      file.textContent = '—';
+      row.append(event, file);
+      eventLog.prepend(row);
+      clearLogButton.disabled = false;
+      const expiredRow = eventLog.children[eventLogLimit];
+      if (log.open && !reducedMotion.matches) {
+        const slide = row.animate([{ offset: 0, blockSize: '0px', opacity: 0 }], {
+          duration: 180, easing: 'ease-out'
+        });
+        if (expiredRow) {
+          // Keep the outgoing row visible until the new row pushes it past the clip edge.
+          expiredRow.inert = true;
+          slide.onfinish = () => expiredRow.remove();
+        }
+      } else {
+        expiredRow?.remove();
+      }
+      if (typeof playback?.then === 'function') {
+        file.textContent = '…';
+        void playback.then(filename => {
+          file.textContent = filename || '—';
+          if (filename) file.title = filename;
+        });
+      }
+    }
+    const inventory = mountInventory(inventoryDialog, { send, canInteract: () => active && inventoryDialog.open });
+    function moveFocus(target, key, options) {
+      if (!target || target === document.activeElement) return;
+      target.focus(options);
+      if (key?.startsWith('Arrow') && target === document.activeElement) send('ui_focus_move');
+    }
+    function settingControls() {
+      const panel = content.querySelector('.play-settings-panel:not([inert])');
+      return [...panel.querySelectorAll(settingControlSelector)];
+    }
+    function panelScrollPosition(panel) {
+      const top = panel.scrollTop;
+      const bottom = panel.scrollHeight - panel.clientHeight;
+      const boundary = top <= 1 ? 'top' : top >= bottom - 1 ? 'bottom' : null;
+      return { top, bottom, boundary };
+    }
+    function focusSetting(control, key) {
+      if (!control) return;
+      const panel = control.closest('.play-settings-panel');
+      const previousTop = panel.scrollTop;
+      moveFocus(control, key, { preventScroll: true });
+      control.closest('.play-setting').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const { top, boundary } = panelScrollPosition(panel);
+      if (top !== previousTop) {
+        // Revealing the focused row accompanies the focus event, not a scroll input.
+        const lastSound = scrollStates.get(panel)?.lastSound ?? -Infinity;
+        scrollStates.set(panel, { top, boundary, lastSound });
+      }
+    }
     const title = text => `<h2 class="play-title" tabindex="-1">${text}</h2>`;
     const check = (key, label, role = '') => `<label class="play-setting" for="${id}-${key}"><span>${label}</span><input id="${id}-${key}" type="checkbox" data-play-setting="${key}" ${role ? `role="${role}"` : ''} ${settings[key] ? 'checked' : ''}></label>`;
     const range = (key, label) => `<div class="play-setting play-setting--range"><div><label for="${id}-${key}">${label}</label><output for="${id}-${key}">${settings[key]}%</output></div><input id="${id}-${key}" type="range" min="0" max="100" value="${settings[key]}" style="--progress:${settings[key]}%" data-play-setting="${key}"></div>`;
@@ -1783,9 +2523,13 @@ dialog h2{color:var(--text-strong)}
       selectOpen = false;
       message.textContent = '';
       delete message.dataset.kind;
+      if (screen !== 'playing' && screen !== 'pause') {
+        scanner = null;
+        if (message.parentElement !== root) fade.after(message);
+      }
       root.dataset.screen = screen;
       if (screen === 'start') {
-        content.innerHTML = `<section class="play-start">${title('SuperGame')}${button('start', '<span class="play-start__play-icon" aria-hidden="true"></span>Play', { hover: 'ui_start_hover' })}</section>`;
+        content.innerHTML = `<section class="play-start">${title('SuperGame')}<button type="button" class="play-start__prompt" data-play-action="start" data-play-hover="ui_start_hover">Press to play</button></section>`;
       } else if (screen === 'loading') {
         content.innerHTML = `<section class="play-loading">
           <h2 class="play-title play-loading__title" id="${id}-loading-label" tabindex="-1">Loading game</h2>
@@ -1804,30 +2548,52 @@ dialog h2{color:var(--text-strong)}
         if (previousScreen !== 'playing' && previousScreen !== 'pause') {
           content.innerHTML = `<section class="play-world">
             <div class="play-world__view">
-              <header class="play-world__hud">
-                ${title("World's Edge")}
-                <div class="play-world__objective"><p class="play-world__objective-label">Objective</p><p>Find the princess</p></div>
-                <div class="play-world__actions" role="group" aria-label="Gate actions">
-                  ${button('read-marker', 'Read marker')}${button('open-gate', 'Open gate')}
-                </div>
+              <header>
+                <div class="play-world__objective" role="group" aria-labelledby="${id}-objective" tabindex="-1"><p class="play-world__objective-label" id="${id}-objective">Objective</p><p>Reveal the reward card</p></div>
               </header>
-              ${button('pause', 'Pause <kbd class="play-button__key" aria-hidden="true">Esc</kbd>', { attributes: 'aria-keyshortcuts="Escape"' })}
+              <div class="play-world__cards">
+                <section class="play-cards" aria-label="Loot cards">
+                  <div class="play-cards__item" role="group" aria-label="Supply card">
+                    ${cardArt('info')}
+                    ${button('reveal-supply', 'Open')}
+                  </div>
+                  <div class="play-cards__item play-cards__item--scanner" role="group" aria-label="Reward card">
+                    ${cardArt('success')}
+                    <button type="button" class="play-button play-scan">Hold to scan</button>
+                    <p class="play-scan-status" aria-live="polite"></p>
+                  </div>
+                  <div class="play-cards__item" role="group" aria-label="Quarantine card">
+                    ${cardArt('warning')}
+                    ${button('reveal-quarantine', 'Open')}
+                  </div>
+                </section>
+                <div class="play-world__notice"></div>
+              </div>
+              <footer class="play-world__toolbar">
+                ${button('pause', 'Pause <kbd class="play-button__key" aria-hidden="true">Esc</kbd>', { attributes: 'aria-keyshortcuts="Escape"' })}
+                ${button('inventory', 'Inventory <kbd class="play-button__key" aria-hidden="true">I</kbd>', { attributes: `aria-keyshortcuts="I" aria-haspopup="dialog" aria-controls="${id}-inventory"` })}
+              </footer>
             </div>
             <aside class="play-pause" aria-labelledby="${id}-pause-label">
               <header>${title('SuperGame')}<p class="play-pause__label" id="${id}-pause-label">Pause</p></header>
               <div class="play-menu">${button('resume', 'Resume game', { hover: 'ui_menu_hover', primary: true })}${button('pause-settings', 'Settings', { hover: 'ui_menu_hover' })}${button('main-menu', 'Main menu', { hover: 'ui_menu_hover', attributes: `aria-haspopup="dialog" aria-controls="${id}-confirm-menu"` })}</div>
             </aside>
           </section>`;
+          content.querySelector('.play-world__notice').append(message);
+          scanner = mountScanner(content.querySelector('.play-cards__item--scanner'), {
+            send, canInteract: () => active && screen === 'playing' && !inventoryDialog.open,
+            onComplete: () => showNotification('success', 'Reward unlocked: one certified space potato.')
+          });
         }
         content.querySelector('.play-world__view').inert = paused;
         content.querySelector('.play-pause').inert = !paused;
       } else if (screen === 'settings') {
         const tabs = [['sound', 'Audio'], ['interface', 'Interface'], ['video', 'Graphics']];
-        content.innerHTML = `<section class="play-settings-screen"><div class="play-settings">${title('Settings')}<div class="play-tabs" role="tablist" aria-label="Game settings">${tabs.map(([key, label]) => `<button type="button" role="tab" id="${id}-tab-${key}" aria-controls="${id}-panel-${key}" aria-selected="${settingsTab === key}" tabindex="${settingsTab === key ? 0 : -1}" data-play-tab="${key}" data-play-hover="ui_tab_hover">${label}</button>`).join('')}</div>
+        content.innerHTML = `<section class="play-settings-screen"><div class="play-settings">${title('Settings')}<div class="play-tabs" role="tablist" aria-label="Game settings" aria-keyshortcuts="Q E">${tabs.map(([key, label]) => `<button type="button" role="tab" id="${id}-tab-${key}" aria-controls="${id}-panel-${key}" aria-selected="${settingsTab === key}" tabindex="${settingsTab === key ? 0 : -1}" data-play-tab="${key}" data-play-hover="ui_tab_hover">${label}</button>`).join('')}</div>
           <div class="play-settings-panels">
           <div class="play-settings-panel" role="tabpanel" id="${id}-panel-sound" aria-labelledby="${id}-tab-sound" aria-hidden="${settingsTab !== 'sound'}" ${settingsTab === 'sound' ? '' : 'inert'}>${range('volume', 'UI volume')}${range('music', 'Music volume')}${range('ambience', 'Ambient volume')}${range('dialogue', 'Dialogue volume')}${check('footsteps', 'Footstep sounds')}${check('spatialAudio', 'Spatial audio', 'switch')}</div>
           <div class="play-settings-panel" role="tabpanel" id="${id}-panel-interface" aria-labelledby="${id}-tab-interface" aria-hidden="${settingsTab !== 'interface'}" ${settingsTab === 'interface' ? '' : 'inert'}>${check('subtitles', 'Subtitles')}${check('hints', 'Hints', 'switch')}${range('sensitivity', 'Cursor sensitivity')}${check('objectiveMarkers', 'Objective markers')}${check('compass', 'Compass')}${check('interactionPrompts', 'Interaction prompts')}${check('itemLabels', 'Item labels')}${check('navigationTrail', 'Navigation trail')}${check('autosaveIndicator', 'Autosave indicator')}${check('cameraShake', 'Camera shake', 'switch')}</div>
-          <div class="play-settings-panel" role="tabpanel" id="${id}-panel-video" aria-labelledby="${id}-tab-video" aria-hidden="${settingsTab !== 'video'}" ${settingsTab === 'video' ? '' : 'inert'}><div class="play-setting"><span id="${id}-quality-label">Graphics quality</span><div class="play-select"><button type="button" class="play-button" data-play-action="select" aria-labelledby="${id}-quality-label ${id}-quality-value" aria-expanded="false" aria-controls="${id}-quality-options" aria-haspopup="listbox"><span id="${id}-quality-value">${settings.quality}</span><svg class="play-select-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></button><div id="${id}-quality-options" class="play-options" role="listbox" aria-labelledby="${id}-quality-label" hidden>${['Low', 'Medium', 'High', 'Ultra'].map(value => `<button type="button" role="option" aria-selected="${value === settings.quality}" tabindex="-1" data-play-quality="${value}">${value}</button>`).join('')}</div></div></div>${check('shadows', 'Dynamic shadows')}${check('reflections', 'Water reflections')}${check('foliage', 'Dense foliage')}${check('fog', 'Distance fog')}${check('filmGrain', 'Film grain')}${check('motionBlur', 'Motion blur')}</div>
+          <div class="play-settings-panel" role="tabpanel" id="${id}-panel-video" aria-labelledby="${id}-tab-video" aria-hidden="${settingsTab !== 'video'}" ${settingsTab === 'video' ? '' : 'inert'}><div class="play-setting"><span id="${id}-quality-label">Graphics quality</span><div class="play-select"><button type="button" class="play-button" data-play-action="select" aria-labelledby="${id}-quality-label ${id}-quality-value" aria-expanded="false" aria-controls="${id}-quality-options" aria-haspopup="listbox"><span id="${id}-quality-value">${settings.quality}</span><svg class="play-select-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></button><div id="${id}-quality-options" class="play-options" role="listbox" aria-labelledby="${id}-quality-label" hidden>${qualityLevels.map(value => `<button type="button" role="option" aria-selected="${value === settings.quality}" tabindex="-1" data-play-quality="${value}">${value}</button>`).join('')}</div></div></div>${check('shadows', 'Dynamic shadows')}${check('reflections', 'Water reflections')}${check('foliage', 'Dense foliage')}${check('fog', 'Distance fog')}${check('filmGrain', 'Film grain')}${check('motionBlur', 'Motion blur')}</div>
           </div>
           <footer class="play-settings-footer">${button('settings-back', 'Back')}${button('apply', 'Apply', { primary: true })}</footer></div></section>`;
       }
@@ -1841,15 +2607,19 @@ dialog h2{color:var(--text-strong)}
     function goTo(nextScreen) {
       const previousScreen = screen;
       const outgoing = content.firstElementChild;
+      if (previousScreen === 'playing') scanner.cancel();
       clearFade();
       screen = nextScreen;
       render();
 
       const focusTarget = screen === 'start' ? '[data-play-action="start"]'
+        : screen === 'menu' ? '[data-play-action="new"]'
         : screen === 'pause' ? '[data-play-action="resume"]'
         : previousScreen === 'pause' && screen === 'playing' ? '[data-play-action="pause"]'
+        : screen === 'playing' ? '.play-world__objective'
         : '.play-title';
-      content.querySelector(focusTarget)?.focus({ preventScroll: true });
+      if (screen === 'settings') focusSetting(settingControls()[0]);
+      else content.querySelector(focusTarget)?.focus({ preventScroll: true });
       if (previousScreen === 'pause') send('ui_modal_close');
       if (screen === 'pause') send('ui_modal_open');
 
@@ -1879,6 +2649,7 @@ dialog h2{color:var(--text-strong)}
     }
 
     function loadNewGame() {
+      inventory.reset();
       goTo('loading');
       const progress = content.querySelector('.play-loading__progress');
       const beganAt = performance.now();
@@ -1901,8 +2672,13 @@ dialog h2{color:var(--text-strong)}
       send('ui_modal_open');
     }
 
-    for (const dialog of dialogs) listen(dialog, 'cancel', () => send('ui_modal_close'));
-    listen(credits, 'submit', () => send('ui_modal_close'));
+    function dialogDismissed(event) {
+      if (event.currentTarget === inventoryDialog) inventory.cancel();
+      send('ui_modal_close');
+    }
+    for (const dialog of dialogs) listen(dialog, 'cancel', dialogDismissed);
+    listen(credits, 'submit', dialogDismissed);
+    listen(inventoryDialog, 'submit', dialogDismissed);
     listen(confirmMenu, 'submit', event => {
       if (event.submitter?.value !== 'return') {
         send('ui_modal_close');
@@ -1942,6 +2718,15 @@ dialog h2{color:var(--text-strong)}
       }
       send('ui_tab_select');
     }
+    function selectQuality(value) {
+      if (settings.quality === value) return;
+      settings.quality = value;
+      content.querySelector(`#${id}-quality-value`).textContent = value;
+      for (const option of content.querySelectorAll('[data-play-quality]')) {
+        option.setAttribute('aria-selected', String(value === option.dataset.playQuality));
+      }
+      send('ui_select_change');
+    }
 
     listen(root, 'pointerover', event => {
       const target = event.target.closest('[data-play-hover]');
@@ -1956,12 +2741,7 @@ dialog h2{color:var(--text-strong)}
       if (tab) { selectTab(tab.dataset.playTab); return; }
       const quality = event.target.closest('[data-play-quality]');
       if (quality) {
-        if (settings.quality !== quality.dataset.playQuality) {
-          settings.quality = quality.dataset.playQuality;
-          content.querySelector(`#${id}-quality-value`).textContent = settings.quality;
-          for (const option of content.querySelectorAll('[data-play-quality]')) option.setAttribute('aria-selected', String(option === quality));
-          send('ui_select_change');
-        }
+        selectQuality(quality.dataset.playQuality);
         closeSelect(true, true);
         return;
       }
@@ -1986,12 +2766,10 @@ dialog h2{color:var(--text-strong)}
         return;
       }
       if (target.getAttribute('aria-disabled') === 'true') { send('ui_button_disabled_click'); return; }
-      if (action === 'read-marker') {
-        showNotification('info', 'The princess was last seen beyond the gate.');
-        return;
-      }
-      if (action === 'open-gate') {
-        showNotification('warning', 'Gate locked. A key is required.');
+      if (action === 'reveal-supply' || action === 'reveal-quarantine') {
+        target.closest('.play-cards__item').dataset.revealed = '';
+        if (action === 'reveal-supply') showNotification('info', 'Cargo manifest: one rock. Space sold separately.');
+        else showNotification('warning', 'Quarantine alert: the cargo is asking for Wi-Fi.');
         return;
       }
       if (['new', 'continue', 'settings', 'exit', 'resume', 'pause-settings', 'main-menu'].includes(action)) send('ui_menu_click');
@@ -2003,6 +2781,10 @@ dialog h2{color:var(--text-strong)}
         goTo('settings');
       } else if (action === 'settings-back') backFromSettings();
       else if (action === 'pause') goTo('pause');
+      else if (action === 'inventory') {
+        scanner.cancel();
+        openDialog(inventoryDialog);
+      }
       else if (action === 'resume') goTo('playing');
       else if (action === 'main-menu') openDialog(confirmMenu);
       else if (action === 'exit') goTo('start');
@@ -2024,10 +2806,8 @@ dialog h2{color:var(--text-strong)}
       const panel = event.target;
       if (!panel.matches?.('.play-settings-panel')) return;
       const state = scrollStates.get(panel) || { top: 0, boundary: 'top', lastSound: -Infinity };
-      const top = panel.scrollTop;
+      const { top, bottom, boundary } = panelScrollPosition(panel);
       const delta = top - state.top;
-      const bottom = panel.scrollHeight - panel.clientHeight;
-      const boundary = top <= 1 ? 'top' : top >= bottom - 1 ? 'bottom' : null;
       const reachedBoundary = boundary && boundary !== state.boundary;
       state.top = top;
       state.boundary = boundary;
@@ -2069,35 +2849,87 @@ dialog h2{color:var(--text-strong)}
       if (active && selectOpen && !event.target.closest('.play-select')) closeSelect();
     });
     listen(root, 'keydown', event => {
-      if (!active) return;
+      if (!active || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
       const tab = event.target.closest('[data-play-tab]');
       if (tab) {
         const tabs = [...content.querySelectorAll('[data-play-tab]')];
         const index = tabs.indexOf(tab);
         const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
-        if (next >= 0) { event.preventDefault(); selectTab(tabs[next].dataset.playTab); tabs[next].focus(); return; }
+        if (next >= 0) { event.preventDefault(); selectTab(tabs[next].dataset.playTab); moveFocus(tabs[next], event.key); return; }
+        if (event.key === 'ArrowDown') { event.preventDefault(); focusSetting(settingControls()[0], event.key); return; }
       }
       if (selectOpen) {
         const options = [...content.querySelectorAll('[data-play-quality]')];
         const index = options.indexOf(event.target);
         const next = event.key === 'ArrowDown' ? (index + 1) % options.length : event.key === 'ArrowUp' ? (index + options.length - 1) % options.length : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : -1;
-        if (next >= 0) { event.preventDefault(); options[next].focus(); }
+        if (next >= 0) { event.preventDefault(); moveFocus(options[next], event.key); }
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeSelect(true); }
         if (event.key === 'Tab') closeSelect();
         return;
       }
+      const control = screen === 'settings' && event.target.closest(settingControlSelector);
+      if (control && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        const controls = settingControls();
+        const step = event.key === 'ArrowUp' ? -1 : 1;
+        focusSetting(controls[controls.indexOf(control) + step], event.key);
+        return;
+      }
+      if (control && control.type !== 'range' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        event.preventDefault();
+        const increase = event.key === 'ArrowRight';
+        if (control.type === 'checkbox') {
+          if (control.checked !== increase) control.click();
+        } else {
+          const value = qualityLevels[qualityLevels.indexOf(settings.quality) + (increase ? 1 : -1)];
+          if (value) selectQuality(value);
+        }
+        return;
+      }
+      const menu = event.target.closest('.play-menu');
+      if (menu && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        event.preventDefault();
+        const buttons = [...menu.querySelectorAll('button')];
+        const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+        moveFocus(buttons[buttons.indexOf(event.target) + step], event.key);
+      }
     });
     listen(document, 'keydown', event => {
-      if (!active || event.key !== 'Escape' || event.repeat || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (!active || event.repeat || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      const unmodified = !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey;
+      if (screen === 'settings' && unmodified && (event.code === 'KeyQ' || event.code === 'KeyE')) {
+        event.preventDefault();
+        const tabs = [...content.querySelectorAll('[data-play-tab]')];
+        const index = tabs.findIndex(tab => tab.dataset.playTab === settingsTab);
+        const step = event.code === 'KeyQ' ? -1 : 1;
+        selectTab(tabs[(index + step + tabs.length) % tabs.length].dataset.playTab);
+        focusSetting(settingControls()[0]);
+        return;
+      }
+      if (screen === 'playing' && event.code === 'KeyI' && unmodified) {
+        event.preventDefault();
+        content.querySelector('[data-play-action="inventory"]').click();
+        return;
+      }
+      if (event.key !== 'Escape') return;
       if (screen === 'settings') { event.preventDefault(); send('ui_back_click'); backFromSettings(); }
-      else if (screen === 'playing') { event.preventDefault(); goTo('pause'); }
+      else if (screen === 'playing') {
+        event.preventDefault();
+        if (!scanner.cancel(true)) goTo('pause');
+      }
       else if (screen === 'pause') { event.preventDefault(); goTo('playing'); }
+    });
+    listen(window, 'blur', () => {
+      scanner?.cancel(true);
+      inventory.cancel();
     });
     render();
     return {
       setActive(value) {
         active = Boolean(value);
         if (!active) {
+          scanner?.cancel();
+          inventory.cancel();
           closeSelect();
           sliderPointer = null;
           for (const dialog of dialogs) if (dialog.open) dialog.close();
@@ -2107,10 +2939,14 @@ dialog h2{color:var(--text-strong)}
             screen = screen === 'pause' ? 'playing' : 'menu';
             render();
           }
-        } else if (screen === 'start') content.querySelector('[data-play-action="start"]')?.focus({ preventScroll: true });
+        } else if (screen === 'start' || screen === 'menu') {
+          content.querySelector(screen === 'start' ? '[data-play-action="start"]' : '[data-play-action="new"]')?.focus({ preventScroll: true });
+        }
       },
       destroy() {
         active = false;
+        scanner?.cancel();
+        inventory.cancel();
         for (const dialog of dialogs) if (dialog.open) dialog.close();
         clearFade();
         stopLoading();
@@ -2136,7 +2972,6 @@ dialog h2{color:var(--text-strong)}
     const ports = (entries) => `<div class="game-events">${entries.map(([id, label]) => port(id, label)).join('')}</div>`;
     const heading = (title, entries = []) => `<div class="game-section-heading"><h3 class="game-heading">${title}</h3>${entries.length ? ports(entries) : ''}</div>`;
     const menu = [ ['play', 'Menu item 1'], ['settings', 'Menu item 2'], ['exit', 'Menu item 3'] ];
-    const infoIcon = '<svg class="game-notification-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6"/><path d="M8 7v4"/><circle cx="8" cy="4.7" r=".6" fill="currentColor" stroke="none"/></svg>';
     const tabs = [['general', 'Tab 1'], ['audio', 'Tab 2'], ['controls', 'Tab 3']];
     container.innerHTML = `<div class="game-stand">
       <section class="game-section game-start">
@@ -2152,8 +2987,16 @@ dialog h2{color:var(--text-strong)}
         </div>
       </section>
       <section class="game-section">
-        ${heading('Main menu', [['ui_menu_hover', 'Hover'], ['ui_menu_click', 'Click']])}
+        ${heading('Hold', [['ui_hold_start', 'Start'], ['ui_hold_progress', 'Progress'], ['ui_hold_complete', 'Complete'], ['ui_hold_cancel', 'Cancel']])}
+        <div class="game-control-row game-hold-row">
+          <button type="button" class="game-button game-hold" aria-describedby="${uid}-hold-hint"><span class="game-hold-label--full">Hold to confirm</span><span class="game-hold-label--short">Hold me</span></button>
+          <p class="game-hint" id="${uid}-hold-hint">Hold the button, Enter, or Space until the button fills</p>
+        </div>
+      </section>
+      <section class="game-section">
+        ${heading('Main menu', [['ui_menu_hover', 'Hover'], ['ui_menu_click', 'Click'], ['ui_focus_move', 'Focus Move']])}
         <div class="game-menu">${menu.map(([key, label]) => `<button type="button" class="game-menu-button" data-action="menu-${key}" data-hover="ui_menu_hover">${label}</button>`).join('')}</div>
+        <p class="game-hint">Use the arrow keys to move focus.</p>
       </section>
       <section class="game-section game-section-modal">
         ${heading('Dialog', [['ui_modal_open', 'Open'], ['ui_modal_close', 'Close'], ['ui_close_click', 'Close button']])}
@@ -2185,9 +3028,19 @@ dialog h2{color:var(--text-strong)}
         ${heading('Scrolling', [['ui_scroll_step', 'Scrolling'], ['ui_scroll_boundary', 'List boundary']])}
         <div class="game-scroll" tabindex="0" role="region" aria-label="Expedition log: scroll the list">${Array.from({ length: 8 }, (_, index) => `<div class="game-log">Item ${index + 1}</div>`).join('')}</div>
       </section>
+      <section class="game-section">
+        ${heading('Drag &amp; Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']])}
+        <div class="game-drag">
+          <div class="game-drop-slot" data-drop="start"><button type="button" class="game-drop-target" tabindex="-1">Slot 1</button><button type="button" class="game-button game-drag-item" aria-describedby="${uid}-drag-hint">${SFXIcons.markup('sword')} Item</button></div>
+          <div class="game-drop-slot" data-drop="valid"><button type="button" class="game-drop-target" tabindex="-1">Slot 2</button></div>
+          <div class="game-drop-slot" data-drop="invalid"><button type="button" class="game-drop-target" tabindex="-1">Wrong slot</button></div>
+        </div>
+        <p class="game-hint" id="${uid}-drag-hint">Drag the item, or press Enter to pick it up and drop it. Arrows select a slot. Esc cancels.</p>
+        <p class="game-drop-status game-hint" role="status"></p>
+      </section>
       <section class="game-section game-section-notifications">
         ${heading('Notifications', [['ui_notification_info', 'Info'], ['ui_notification_success', 'Success'], ['ui_notification_warning', 'Warning']])}
-        <div class="game-action-grid">${[['info', 'Info', infoIcon], ['success', 'Success', SFXIcons.markup('check')], ['warning', 'Warning', SFXIcons.markup('warning')]].map(([key, label, icon]) => `<div><button type="button" class="game-button" data-action="notify-${key}"><span aria-hidden="true">${icon}</span> ${label}</button></div>`).join('')}</div>
+        <div class="game-action-grid">${[['info', 'Info'], ['success', 'Success'], ['warning', 'Warning']].map(([key, label]) => `<div><button type="button" class="game-button" data-action="notify-${key}"><span aria-hidden="true">${SFXIcons.notifications[key]}</span> ${label}</button></div>`).join('')}</div>
         <div class="game-toast" role="status" aria-live="polite"></div>
       </section>
     </div>`;
@@ -2200,6 +3053,11 @@ dialog h2{color:var(--text-strong)}
       if (isEditing()) return;
       emit(eventId);
     };
+    function moveFocus(target, key) {
+      if (!target || target === document.activeElement) return;
+      target.focus();
+      if (key.startsWith('Arrow') && target === document.activeElement) send('ui_focus_move');
+    }
     const flash = (element) => {
       element.classList.add('game-feedback');
       const timer = setTimeout(() => { element.classList.remove('game-feedback'); timers.delete(timer); }, 220);
@@ -2244,6 +3102,15 @@ dialog h2{color:var(--text-strong)}
       }
       flash(button);
     });
+    const menuButtons = $$('.game-menu button');
+    for (const [index, button] of menuButtons.entries()) {
+      listen(button, 'keydown', (event) => {
+        if (isEditing() || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+        moveFocus(menuButtons[index + step], event.key);
+      });
+    }
 
     const tabButtons = $$('[data-tab]');
     function selectTab(button) {
@@ -2268,7 +3135,7 @@ dialog h2{color:var(--text-strong)}
         if (next < 0) return;
         event.preventDefault();
         selectTab(tabButtons[next]);
-        tabButtons[next].focus();
+        moveFocus(tabButtons[next], event.key);
       });
     }
     for (const input of $$('[data-control]')) {
@@ -2340,7 +3207,7 @@ dialog h2{color:var(--text-strong)}
         if (isEditing()) return;
         const current = optionButtons.indexOf(button);
         const next = event.key === 'ArrowDown' ? (current + 1) % optionButtons.length : event.key === 'ArrowUp' ? (current + optionButtons.length - 1) % optionButtons.length : event.key === 'Home' ? 0 : event.key === 'End' ? optionButtons.length - 1 : -1;
-        if (next >= 0) { event.preventDefault(); optionButtons[next].focus(); }
+        if (next >= 0) { event.preventDefault(); moveFocus(optionButtons[next], event.key); }
         if (event.key === 'Escape') { event.preventDefault(); closeSelect(true); }
         if (event.key === 'Tab') closeSelect();
       });
@@ -2395,9 +3262,152 @@ dialog h2{color:var(--text-strong)}
       if (reachedBoundary && ((delta < 0 && boundary === 'top') || (delta > 0 && boundary === 'bottom'))) send('ui_scroll_boundary');
     }, { passive: true });
 
+    const holdButton = $('.game-hold');
+    const holdDuration = 1000;
+    const holdThreshold = .5;
+    let hold = null;
+    let holdFrame = 0;
+    function updateHold(now) {
+      const progress = Math.min(1, (now - hold.start) / holdDuration);
+      holdButton.style.setProperty('--hold-progress', `${progress * 100}%`);
+      if (progress >= holdThreshold && !hold.passedThreshold) {
+        hold.passedThreshold = true;
+        send('ui_hold_progress');
+      }
+      if (progress === 1 && !hold.complete) {
+        hold.complete = true;
+        send('ui_hold_complete');
+      }
+    }
+    function drawHold() {
+      updateHold(performance.now());
+      if (!hold.complete) holdFrame = requestAnimationFrame(drawHold);
+    }
+    function startHold(input) {
+      hold = { ...input, start: performance.now(), passedThreshold: false, complete: false };
+      holdButton.style.removeProperty('--hold-progress');
+      send('ui_hold_start');
+      holdFrame = requestAnimationFrame(drawHold);
+    }
+    function finishHold(released = false) {
+      if (!hold) return;
+      cancelAnimationFrame(holdFrame);
+      if (released && !hold.complete) updateHold(performance.now());
+      const { complete, pointerId } = hold;
+      hold = null;
+      if (pointerId !== undefined && holdButton.hasPointerCapture(pointerId)) holdButton.releasePointerCapture(pointerId);
+      if (!complete) {
+        holdButton.style.removeProperty('--hold-progress');
+        send('ui_hold_cancel');
+      }
+    }
+    listen(holdButton, 'pointerdown', (event) => {
+      if (event.button !== 0 || !event.isPrimary || hold || isEditing()) return;
+      event.preventDefault();
+      holdButton.focus({ preventScroll: true });
+      holdButton.setPointerCapture(event.pointerId);
+      startHold({ pointerId: event.pointerId });
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      listen(holdButton, type, (event) => {
+        if (event.pointerId === hold?.pointerId) finishHold(type === 'pointerup');
+      });
+    }
+    listen(holdButton, 'keydown', (event) => {
+      if (event.key === 'Escape' && hold && !isEditing()) {
+        event.preventDefault();
+        finishHold();
+      }
+      if (!['Enter', ' '].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      event.preventDefault();
+      if (!event.repeat && !hold && !isEditing()) startHold({ key: event.key });
+    });
+    listen(holdButton, 'keyup', (event) => {
+      if (event.key === hold?.key) { event.preventDefault(); finishHold(true); }
+    });
+    listen(holdButton, 'blur', () => finishHold());
+
+    const dragArea = $('.game-drag');
+    const item = $('.game-drag-item');
+    const slots = $$('.game-drop-target');
+    const dropStatus = $('.game-drop-status');
+    let drag = null;
+    function startDrag(input) {
+      drag = input;
+      dragArea.dataset.dragging = input.pointerId === undefined ? 'keyboard' : 'pointer';
+      dropStatus.textContent = '';
+      send('ui_drag_start');
+    }
+    function finishDrag(slot, restoreFocus = false) {
+      if (!drag) return;
+      const { pointerId } = drag;
+      drag = null;
+      delete dragArea.dataset.dragging;
+      item.style.removeProperty('translate');
+      if (pointerId !== undefined && item.hasPointerCapture(pointerId)) item.releasePointerCapture(pointerId);
+      if (!slot || (slot.dataset.drop === 'start' && slot === item.parentElement)) {
+        dropStatus.textContent = 'Drag canceled.';
+      } else if (slot.dataset.drop === 'invalid') {
+        dropStatus.textContent = 'This slot does not accept the item.';
+        send('ui_drop_invalid');
+      } else {
+        if (item.parentElement !== slot) slot.append(item);
+        dropStatus.textContent = slot.dataset.drop === 'start' ? 'Item returned to Slot 1.' : 'Item placed.';
+        send('ui_drop_valid');
+      }
+      if (restoreFocus) item.focus({ preventScroll: true });
+    }
+    listen(item, 'pointerdown', (event) => {
+      if (event.button !== 0 || !event.isPrimary || drag || isEditing()) return;
+      event.preventDefault();
+      item.focus({ preventScroll: true });
+      item.setPointerCapture(event.pointerId);
+      startDrag({ pointerId: event.pointerId, x: event.clientX, y: event.clientY });
+    });
+    listen(item, 'pointermove', (event) => {
+      if (event.pointerId !== drag?.pointerId) return;
+      item.style.translate = `${event.clientX - drag.x}px ${event.clientY - drag.y}px`;
+    });
+    listen(item, 'pointerup', (event) => {
+      if (event.pointerId !== drag?.pointerId) return;
+      const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-drop]');
+      finishDrag(dragArea.contains(slot) ? slot : null);
+    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      listen(item, type, (event) => { if (event.pointerId === drag?.pointerId) finishDrag(); });
+    }
+    listen(dragArea, 'keydown', (event) => {
+      if (isEditing() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (drag && event.key === 'Escape') {
+        event.preventDefault();
+        finishDrag(null, true);
+      } else if (event.key === 'Enter' && (event.target === item || slots.includes(event.target))) {
+        event.preventDefault();
+        if (event.repeat || drag?.pointerId !== undefined) return;
+        if (drag) finishDrag(event.target.closest('[data-drop]'), true);
+        else if (event.target === item) {
+          startDrag({});
+          slots.find(target => target.parentElement !== item.parentElement).focus();
+        }
+      } else if (drag && drag.pointerId === undefined) {
+        if (event.key === 'Tab') finishDrag();
+        const index = slots.indexOf(event.target);
+        if (index >= 0 && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+          event.preventDefault();
+          const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+          moveFocus(slots[index + step], event.key);
+        }
+      }
+    });
+    listen(dragArea, 'focusout', (event) => {
+      if (!dragArea.contains(event.relatedTarget)) finishDrag();
+    });
+    listen(window, 'blur', () => { finishHold(); finishDrag(); });
+
     onLayout();
     return () => {
       abort.abort();
+      cancelAnimationFrame(holdFrame);
       if (dialog.open) dialog.close();
       if (nativePopover && selectOpen) optionList.hidePopover();
       for (const timer of timers) clearTimeout(timer);
@@ -2899,7 +3909,7 @@ dialog h2{color:var(--text-strong)}
       moveCandidate(event.key === 'ArrowLeft' ? -1 : 1);
       return;
     }
-    if (event.key === 'Escape' && audition && !document.querySelector('dialog[open]') && !wireSound && !gesture) {
+    if (event.key === 'Escape' && !event.defaultPrevented && audition && !document.querySelector('dialog[open]') && !wireSound && !gesture) {
       event.preventDefault(); cancelAudition();
     }
   });
@@ -2956,8 +3966,14 @@ dialog h2{color:var(--text-strong)}
   }
   function renderSlots() {
     const list = $('#slot-list');
+    const groupsToMove = [['Hold', 'Buttons'], ['Drag & Drop', 'Scrolling']];
+    const events = core.EVENTS.filter(event => !groupsToMove.some(([group]) => event.group === group));
+    for (const [group, afterGroup] of groupsToMove) {
+      const position = events.findLastIndex(event => event.group === afterGroup) + 1;
+      events.splice(position, 0, ...core.EVENTS.filter(event => event.group === group));
+    }
     let group = '';
-    for (const event of core.EVENTS) {
+    for (const event of events) {
       if (event.group !== group) {
         group = event.group;
         list.append(element('h3', 'slot-group-title', group));
@@ -3484,8 +4500,12 @@ dialog h2{color:var(--text-strong)}
           firedTimers.delete(key);
         }, 220));
       }
-      void player.play(eventId, sound.blob).catch(error => notify(error.message, true));
+      return player.play(eventId, sound.blob).then(started => started ? sound.name : null).catch(error => {
+        notify(error.message, true);
+        return null;
+      });
     }
+    return null;
   }
   SFXStand.mount($('#game-host'), { emit, isEditing, onLayout: scheduleWires });
   const game = SFXGame.create($('#play-host'), { onEvent: emit, onVolume: value => player.setVolume(value) });
@@ -3942,7 +4962,7 @@ dialog h2{color:var(--text-strong)}
   }
   document.addEventListener('keydown', event => {
     if (event.code !== 'Space' || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || activeView !== 'stand') return;
-    if (document.querySelector('dialog[open]') || assignmentContext || event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    if (document.querySelector('dialog[open]') || assignmentContext || event.target.closest('input, textarea, select, .game-hold, [contenteditable]:not([contenteditable="false"])')) return;
     spacePan = true;
     viewport.classList.add('is-pan-ready');
     if (event.target === document.body || event.target === viewport || event.target === canvas || event.target.matches('.sound-card__header')) event.preventDefault();

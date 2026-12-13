@@ -14,7 +14,10 @@
       ['ui_slider_drag_start', 'Slider · start'], ['ui_slider_change', 'Slider · change'], ['ui_slider_drag_end', 'Slider · end']
     ]],
     ['Scrolling', [['ui_scroll_step', 'Scrolling · step'], ['ui_scroll_boundary', 'Scrolling · boundary']]],
-    ['Notifications', [['ui_notification_info', 'Notification · info'], ['ui_notification_success', 'Notification · success'], ['ui_notification_warning', 'Notification · warning']]]
+    ['Notifications', [['ui_notification_info', 'Notification · info'], ['ui_notification_success', 'Notification · success'], ['ui_notification_warning', 'Notification · warning']]],
+    ['Focus', [['ui_focus_move', 'Focus Move']]],
+    ['Hold', [['ui_hold_start', 'Hold Start'], ['ui_hold_progress', 'Hold Progress'], ['ui_hold_complete', 'Hold Complete'], ['ui_hold_cancel', 'Hold Cancel']]],
+    ['Drag & Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']]]
   ];
   const EVENTS = Object.freeze(groups.flatMap(([group, definitions]) => definitions.map(([id, label]) => Object.freeze({ id, label, group }))));
 

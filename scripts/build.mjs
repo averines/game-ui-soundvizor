@@ -19,9 +19,11 @@ const js = (await Promise.all(['src/core.js', 'src/media.js', 'src/project.js', 
 if (/<\/script/i.test(js)) throw new Error('Inline JavaScript contains a closing script tag');
 const icon = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
 const faviconPng = `data:image/png;base64,${(await readFile(path.join(root, iconDir, 'favicon.png'))).toString('base64')}`;
+const podium = `data:image/svg+xml;base64,${(await readFile(path.join(root, 'src/assets/podium.svg'))).toString('base64')}`;
 const html = shell.replace('/* APP_STYLES */', () => css).replace('/* APP_SCRIPTS */', () => js)
   .replace('/* APP_FAVICON_PNG */', () => faviconPng)
-  .replace('/* APP_ICON */', () => icon);
+  .replace('/* APP_ICON */', () => icon)
+  .replace('/* APP_PODIUM */', () => podium);
 await writeFile(path.join(root, 'index.html'), html, 'utf8');
 
 // Publish only the public app, never the source tree or development files.

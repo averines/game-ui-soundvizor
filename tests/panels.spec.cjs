@@ -262,10 +262,10 @@ test('one header stays above the game and switches controls when returning to ex
     expect(nav.width).toBe(viewport.width);
     expect(scene.y + scene.height).toBeCloseTo(viewport.height, 0);
     if (await game.locator('.play-scene').getAttribute('data-screen') === 'start') {
-      await game.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+      await game.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
     }
     for (const label of removed) await expect(game.getByText(label, { exact: true })).toHaveCount(0);
-    const world = game.getByRole('heading', { name: "World's Edge", exact: true });
+    const world = game.getByRole('region', { name: 'Loot cards', exact: true });
     await expect(world).toBeHidden();
     await game.getByRole('button', { name: 'Settings', exact: true }).click();
     const settingsBefore = await game.locator('.play-settings').boundingBox();

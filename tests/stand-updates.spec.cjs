@@ -16,6 +16,226 @@ async function mountStand(page, nativePopover = true) {
   });
 }
 
+test('playground arrows move visible menu focus and preserve button and dialog actions', async ({ page }) => {
+  await mountStand(page);
+  const first = page.getByRole('button', { name: 'Menu item 1' });
+  const second = page.getByRole('button', { name: 'Menu item 2' });
+  await first.focus();
+  await page.keyboard.press('ArrowUp');
+  await second.hover();
+  await expect(first).toBeFocused();
+  expect(await page.evaluate(() => events)).toEqual(['ui_menu_hover']);
+  await page.keyboard.press('ArrowDown');
+  await expect(second).toBeFocused();
+  await expect(second).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Menu item 3' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.mouse.move(0, 0);
+  await page.getByRole('button', { name: 'Open dialog' }).press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => events)).toEqual([
+    'ui_menu_hover', 'ui_focus_move', 'ui_menu_click', 'ui_focus_move', 'ui_menu_click', 'ui_modal_open', 'ui_modal_close'
+  ]);
+});
+
+async function center(locator) {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { x: x + width / 2, y: y + height / 2 };
+}
+
+async function emulatedTouch(page) {
+  const session = await page.context().newCDPSession(page);
+  return (type, point) => session.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+}
+
+test('Hold follows Buttons and Drag & Drop follows Scrolling in Playground', async ({ page }) => {
+  await mountStand(page);
+  const sections = await page.getByRole('heading', { level: 3 }).allTextContents();
+  expect(sections[sections.indexOf('Buttons') + 1]).toBe('Hold');
+  expect(sections[sections.indexOf('Scrolling') + 1]).toBe('Drag & Drop');
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+});
+
+test('Hold keeps its events on the heading row and its hint beside the button', async ({ page }) => {
+  await mountStand(page);
+  const title = page.getByRole('heading', { name: 'Hold', exact: true });
+  const heading = page.locator('.game-section-heading').filter({ has: title });
+  const events = heading.locator('.game-event');
+  await expect(events.locator('span')).toHaveText(['Start', 'Progress', 'Complete', 'Cancel']);
+  const hint = page.getByText('Hold the button, Enter, or Space until the button fills', { exact: true });
+  for (const [viewportWidth, panelWidth, label] of [[1500, 400, 'Hold to confirm'], [1280, 350, 'Hold me']]) {
+    await page.setViewportSize({ width: viewportWidth, height: 900 });
+    await page.locator('main').evaluate((main, width) => { main.style.width = `${width}px`; }, panelWidth);
+    const titleBox = await title.boundingBox();
+    const eventBounds = await events.evaluateAll(items => items.map(item => {
+      const { left, top, height } = item.getBoundingClientRect();
+      return { left, center: top + height / 2 };
+    }));
+    for (const event of eventBounds) {
+      expect(event.left).toBeGreaterThan(titleBox.x + titleBox.width);
+      expect(event.center).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
+    }
+    const button = page.getByRole('button', { name: label, exact: true });
+    await expect(button).toHaveAccessibleDescription(await hint.textContent());
+    const buttonBox = await button.boundingBox();
+    const hintBox = await hint.boundingBox();
+    const rowBox = await hint.locator('..').boundingBox();
+    expect(hintBox.x).toBeGreaterThan(buttonBox.x + buttonBox.width);
+    expect(hintBox.y + hintBox.height / 2).toBeCloseTo(buttonBox.y + buttonBox.height / 2, 0);
+    expect(hintBox.x + hintBox.width).toBeCloseTo(rowBox.x + rowBox.width, 0);
+    expect(await hint.evaluate(el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1)).toBe(true);
+  }
+});
+
+for (const input of ['keyboard', 'mouse', 'touch']) {
+  test.describe(input, () => {
+    test.use({ hasTouch: input === 'touch' });
+
+    test('hold cancels before and after the threshold and completes once', async ({ page }) => {
+      await mountStand(page);
+      const hold = page.getByRole('button', { name: 'Hold to confirm' });
+      const readProgress = () => hold.evaluate(button => parseFloat(getComputedStyle(button).getPropertyValue('--hold-progress')));
+      await expect(hold).toHaveCSS('background-image', /^linear-gradient\(to right,/);
+      await hold.scrollIntoViewIfNeeded();
+      const point = await center(hold);
+      const touch = input === 'touch' ? await emulatedTouch(page) : null;
+      if (input === 'keyboard') await hold.focus();
+      if (input === 'mouse') await page.mouse.move(point.x, point.y);
+      const down = key => input === 'keyboard' ? page.keyboard.down(key)
+        : input === 'mouse' ? page.mouse.down() : touch('touchStart', point);
+      const up = key => input === 'keyboard' ? page.keyboard.up(key)
+        : input === 'mouse' ? page.mouse.up() : touch('touchEnd');
+
+      await page.clock.install();
+      for (const [elapsed, key, sequence] of [
+        [200, 'Space', ['ui_hold_start', 'ui_hold_cancel']],
+        [700, 'Enter', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_cancel']],
+        [1200, 'Space', ['ui_hold_start', 'ui_hold_progress', 'ui_hold_complete']]
+      ]) {
+        await page.evaluate(() => { events.length = 0; });
+        await down(key);
+        await page.clock.runFor(elapsed);
+        if (input === 'keyboard') {
+          await down(key);
+          await down(key);
+        }
+        const progress = await readProgress();
+        if (elapsed === 1200) {
+          expect(progress).toBe(100);
+        } else {
+          expect(progress).toBeGreaterThan(0);
+          expect(progress).toBeLessThan(100);
+        }
+        await up(key);
+        await page.clock.runFor(1200);
+        expect(await page.evaluate(() => events)).toEqual(sequence);
+        expect(await readProgress()).toBe(elapsed === 1200 ? 100 : 0);
+      }
+    });
+
+    if (input === 'keyboard') return;
+    test('pointer drag accepts transfers both ways, rejects a wrong slot and cancels outside', async ({ page }) => {
+      await mountStand(page);
+      await page.locator('main').evaluate(node => { node.style.width = '400px'; });
+      const item = page.getByRole('button', { name: 'Item', exact: true });
+      const start = page.locator('[data-drop="start"]');
+      const valid = page.locator('[data-drop="valid"]');
+      const invalid = page.locator('[data-drop="invalid"]');
+      const status = page.locator('.game-drop-status');
+      await item.scrollIntoViewIfNeeded();
+      const touch = input === 'touch' ? await emulatedTouch(page) : null;
+      async function dragTo(target) {
+        const from = await center(item);
+        const to = await center(target);
+        if (touch) {
+          await touch('touchStart', from);
+          await touch('touchMove', to);
+          await touch('touchEnd');
+        } else {
+          await page.mouse.move(from.x, from.y);
+          await page.mouse.down();
+          await page.mouse.move(to.x, to.y, { steps: 4 });
+          await page.mouse.up();
+        }
+      }
+      await dragTo(invalid);
+      await expect(start.getByRole('button', { name: 'Item' })).toBeVisible();
+      await dragTo(valid);
+      await expect(valid.getByRole('button', { name: 'Item' })).toBeVisible();
+      await dragTo(start);
+      await expect(start.getByRole('button', { name: 'Item' })).toBeVisible();
+      await expect(status).toHaveText('Item returned to Slot 1.');
+      await dragTo(start);
+      await expect(status).toHaveText('Drag canceled.');
+      await dragTo(valid);
+      await expect(valid.getByRole('button', { name: 'Item' })).toBeVisible();
+      await dragTo(page.getByRole('heading', { name: 'Drag & Drop', exact: true }));
+      await expect(valid.getByRole('button', { name: 'Item' })).toBeVisible();
+      await expect(status).toHaveText('Drag canceled.');
+      expect(await page.evaluate(() => events)).toEqual([
+        'ui_drag_start', 'ui_drop_invalid',
+        'ui_drag_start', 'ui_drop_valid',
+        'ui_drag_start', 'ui_drop_valid',
+        'ui_drag_start',
+        'ui_drag_start', 'ui_drop_valid',
+        'ui_drag_start'
+      ]);
+    });
+  });
+}
+
+test('keyboard drag guards Enter repeat, sounds actual slot changes and restores focus on Escape or drop', async ({ page }) => {
+  await mountStand(page);
+  const item = page.getByRole('button', { name: 'Item', exact: true });
+  const valid = page.getByRole('button', { name: 'Slot 2', exact: true });
+  const invalid = page.getByRole('button', { name: 'Wrong slot' });
+  const origin = page.locator('[data-drop="start"]');
+  await expect(item.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  await item.focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(valid).toBeFocused();
+  await expect(valid).toHaveCSS('color', 'rgb(244, 244, 245)');
+  await expect(valid).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('ArrowRight');
+  await expect(invalid).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(item).toBeFocused();
+  await expect(origin.getByRole('button', { name: 'Item' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(origin.getByRole('button', { name: 'Item' })).toBeVisible();
+  await expect(item).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-drop="valid"]').getByRole('button', { name: 'Item' })).toBeVisible();
+  await expect(item).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(origin.getByRole('button', { name: 'Slot 1', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(origin.getByRole('button', { name: 'Item' })).toBeVisible();
+  await expect(item).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(valid).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-drop="valid"]').getByRole('button', { name: 'Item' })).toBeVisible();
+  await expect(item).toBeFocused();
+  expect(await page.evaluate(() => events)).toEqual([
+    'ui_drag_start', 'ui_focus_move',
+    'ui_drag_start', 'ui_focus_move', 'ui_drop_invalid',
+    'ui_drag_start', 'ui_drop_valid',
+    'ui_drag_start', 'ui_drop_valid',
+    'ui_drag_start', 'ui_drop_valid'
+  ]);
+});
+
 test('start transition follows the start click and renamed stand controls remain usable', async ({ page }) => {
   await mountStand(page);
   const start = page.getByRole('button', { name: 'Boot screen action', exact: true });
@@ -84,7 +304,7 @@ test('stand routes avoid labels and assigning or hiding wires never shifts its l
       }
       return { collisions, rails, height: root.getBoundingClientRect().height, overflow: root.scrollWidth > root.clientWidth };
     });
-    expect(geometry.rails).toBe(29);
+    expect(geometry.rails).toBe(37);
     expect(geometry.collisions).toEqual([]);
     expect(geometry.overflow).toBe(false);
     expect(geometry.height).toBe(baseHeight);

@@ -11,7 +11,6 @@
     const ports = (entries) => `<div class="game-events">${entries.map(([id, label]) => port(id, label)).join('')}</div>`;
     const heading = (title, entries = []) => `<div class="game-section-heading"><h3 class="game-heading">${title}</h3>${entries.length ? ports(entries) : ''}</div>`;
     const menu = [ ['play', 'Menu item 1'], ['settings', 'Menu item 2'], ['exit', 'Menu item 3'] ];
-    const infoIcon = '<svg class="game-notification-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6"/><path d="M8 7v4"/><circle cx="8" cy="4.7" r=".6" fill="currentColor" stroke="none"/></svg>';
     const tabs = [['general', 'Tab 1'], ['audio', 'Tab 2'], ['controls', 'Tab 3']];
     container.innerHTML = `<div class="game-stand">
       <section class="game-section game-start">
@@ -27,8 +26,16 @@
         </div>
       </section>
       <section class="game-section">
-        ${heading('Main menu', [['ui_menu_hover', 'Hover'], ['ui_menu_click', 'Click']])}
+        ${heading('Hold', [['ui_hold_start', 'Start'], ['ui_hold_progress', 'Progress'], ['ui_hold_complete', 'Complete'], ['ui_hold_cancel', 'Cancel']])}
+        <div class="game-control-row game-hold-row">
+          <button type="button" class="game-button game-hold" aria-describedby="${uid}-hold-hint"><span class="game-hold-label--full">Hold to confirm</span><span class="game-hold-label--short">Hold me</span></button>
+          <p class="game-hint" id="${uid}-hold-hint">Hold the button, Enter, or Space until the button fills</p>
+        </div>
+      </section>
+      <section class="game-section">
+        ${heading('Main menu', [['ui_menu_hover', 'Hover'], ['ui_menu_click', 'Click'], ['ui_focus_move', 'Focus Move']])}
         <div class="game-menu">${menu.map(([key, label]) => `<button type="button" class="game-menu-button" data-action="menu-${key}" data-hover="ui_menu_hover">${label}</button>`).join('')}</div>
+        <p class="game-hint">Use the arrow keys to move focus.</p>
       </section>
       <section class="game-section game-section-modal">
         ${heading('Dialog', [['ui_modal_open', 'Open'], ['ui_modal_close', 'Close'], ['ui_close_click', 'Close button']])}
@@ -60,9 +67,19 @@
         ${heading('Scrolling', [['ui_scroll_step', 'Scrolling'], ['ui_scroll_boundary', 'List boundary']])}
         <div class="game-scroll" tabindex="0" role="region" aria-label="Expedition log: scroll the list">${Array.from({ length: 8 }, (_, index) => `<div class="game-log">Item ${index + 1}</div>`).join('')}</div>
       </section>
+      <section class="game-section">
+        ${heading('Drag &amp; Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']])}
+        <div class="game-drag">
+          <div class="game-drop-slot" data-drop="start"><button type="button" class="game-drop-target" tabindex="-1">Slot 1</button><button type="button" class="game-button game-drag-item" aria-describedby="${uid}-drag-hint">${SFXIcons.markup('sword')} Item</button></div>
+          <div class="game-drop-slot" data-drop="valid"><button type="button" class="game-drop-target" tabindex="-1">Slot 2</button></div>
+          <div class="game-drop-slot" data-drop="invalid"><button type="button" class="game-drop-target" tabindex="-1">Wrong slot</button></div>
+        </div>
+        <p class="game-hint" id="${uid}-drag-hint">Drag the item, or press Enter to pick it up and drop it. Arrows select a slot. Esc cancels.</p>
+        <p class="game-drop-status game-hint" role="status"></p>
+      </section>
       <section class="game-section game-section-notifications">
         ${heading('Notifications', [['ui_notification_info', 'Info'], ['ui_notification_success', 'Success'], ['ui_notification_warning', 'Warning']])}
-        <div class="game-action-grid">${[['info', 'Info', infoIcon], ['success', 'Success', SFXIcons.markup('check')], ['warning', 'Warning', SFXIcons.markup('warning')]].map(([key, label, icon]) => `<div><button type="button" class="game-button" data-action="notify-${key}"><span aria-hidden="true">${icon}</span> ${label}</button></div>`).join('')}</div>
+        <div class="game-action-grid">${[['info', 'Info'], ['success', 'Success'], ['warning', 'Warning']].map(([key, label]) => `<div><button type="button" class="game-button" data-action="notify-${key}"><span aria-hidden="true">${SFXIcons.notifications[key]}</span> ${label}</button></div>`).join('')}</div>
         <div class="game-toast" role="status" aria-live="polite"></div>
       </section>
     </div>`;
@@ -75,6 +92,11 @@
       if (isEditing()) return;
       emit(eventId);
     };
+    function moveFocus(target, key) {
+      if (!target || target === document.activeElement) return;
+      target.focus();
+      if (key.startsWith('Arrow') && target === document.activeElement) send('ui_focus_move');
+    }
     const flash = (element) => {
       element.classList.add('game-feedback');
       const timer = setTimeout(() => { element.classList.remove('game-feedback'); timers.delete(timer); }, 220);
@@ -119,6 +141,15 @@
       }
       flash(button);
     });
+    const menuButtons = $$('.game-menu button');
+    for (const [index, button] of menuButtons.entries()) {
+      listen(button, 'keydown', (event) => {
+        if (isEditing() || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+        moveFocus(menuButtons[index + step], event.key);
+      });
+    }
 
     const tabButtons = $$('[data-tab]');
     function selectTab(button) {
@@ -143,7 +174,7 @@
         if (next < 0) return;
         event.preventDefault();
         selectTab(tabButtons[next]);
-        tabButtons[next].focus();
+        moveFocus(tabButtons[next], event.key);
       });
     }
     for (const input of $$('[data-control]')) {
@@ -215,7 +246,7 @@
         if (isEditing()) return;
         const current = optionButtons.indexOf(button);
         const next = event.key === 'ArrowDown' ? (current + 1) % optionButtons.length : event.key === 'ArrowUp' ? (current + optionButtons.length - 1) % optionButtons.length : event.key === 'Home' ? 0 : event.key === 'End' ? optionButtons.length - 1 : -1;
-        if (next >= 0) { event.preventDefault(); optionButtons[next].focus(); }
+        if (next >= 0) { event.preventDefault(); moveFocus(optionButtons[next], event.key); }
         if (event.key === 'Escape') { event.preventDefault(); closeSelect(true); }
         if (event.key === 'Tab') closeSelect();
       });
@@ -270,9 +301,152 @@
       if (reachedBoundary && ((delta < 0 && boundary === 'top') || (delta > 0 && boundary === 'bottom'))) send('ui_scroll_boundary');
     }, { passive: true });
 
+    const holdButton = $('.game-hold');
+    const holdDuration = 1000;
+    const holdThreshold = .5;
+    let hold = null;
+    let holdFrame = 0;
+    function updateHold(now) {
+      const progress = Math.min(1, (now - hold.start) / holdDuration);
+      holdButton.style.setProperty('--hold-progress', `${progress * 100}%`);
+      if (progress >= holdThreshold && !hold.passedThreshold) {
+        hold.passedThreshold = true;
+        send('ui_hold_progress');
+      }
+      if (progress === 1 && !hold.complete) {
+        hold.complete = true;
+        send('ui_hold_complete');
+      }
+    }
+    function drawHold() {
+      updateHold(performance.now());
+      if (!hold.complete) holdFrame = requestAnimationFrame(drawHold);
+    }
+    function startHold(input) {
+      hold = { ...input, start: performance.now(), passedThreshold: false, complete: false };
+      holdButton.style.removeProperty('--hold-progress');
+      send('ui_hold_start');
+      holdFrame = requestAnimationFrame(drawHold);
+    }
+    function finishHold(released = false) {
+      if (!hold) return;
+      cancelAnimationFrame(holdFrame);
+      if (released && !hold.complete) updateHold(performance.now());
+      const { complete, pointerId } = hold;
+      hold = null;
+      if (pointerId !== undefined && holdButton.hasPointerCapture(pointerId)) holdButton.releasePointerCapture(pointerId);
+      if (!complete) {
+        holdButton.style.removeProperty('--hold-progress');
+        send('ui_hold_cancel');
+      }
+    }
+    listen(holdButton, 'pointerdown', (event) => {
+      if (event.button !== 0 || !event.isPrimary || hold || isEditing()) return;
+      event.preventDefault();
+      holdButton.focus({ preventScroll: true });
+      holdButton.setPointerCapture(event.pointerId);
+      startHold({ pointerId: event.pointerId });
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      listen(holdButton, type, (event) => {
+        if (event.pointerId === hold?.pointerId) finishHold(type === 'pointerup');
+      });
+    }
+    listen(holdButton, 'keydown', (event) => {
+      if (event.key === 'Escape' && hold && !isEditing()) {
+        event.preventDefault();
+        finishHold();
+      }
+      if (!['Enter', ' '].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      event.preventDefault();
+      if (!event.repeat && !hold && !isEditing()) startHold({ key: event.key });
+    });
+    listen(holdButton, 'keyup', (event) => {
+      if (event.key === hold?.key) { event.preventDefault(); finishHold(true); }
+    });
+    listen(holdButton, 'blur', () => finishHold());
+
+    const dragArea = $('.game-drag');
+    const item = $('.game-drag-item');
+    const slots = $$('.game-drop-target');
+    const dropStatus = $('.game-drop-status');
+    let drag = null;
+    function startDrag(input) {
+      drag = input;
+      dragArea.dataset.dragging = input.pointerId === undefined ? 'keyboard' : 'pointer';
+      dropStatus.textContent = '';
+      send('ui_drag_start');
+    }
+    function finishDrag(slot, restoreFocus = false) {
+      if (!drag) return;
+      const { pointerId } = drag;
+      drag = null;
+      delete dragArea.dataset.dragging;
+      item.style.removeProperty('translate');
+      if (pointerId !== undefined && item.hasPointerCapture(pointerId)) item.releasePointerCapture(pointerId);
+      if (!slot || (slot.dataset.drop === 'start' && slot === item.parentElement)) {
+        dropStatus.textContent = 'Drag canceled.';
+      } else if (slot.dataset.drop === 'invalid') {
+        dropStatus.textContent = 'This slot does not accept the item.';
+        send('ui_drop_invalid');
+      } else {
+        if (item.parentElement !== slot) slot.append(item);
+        dropStatus.textContent = slot.dataset.drop === 'start' ? 'Item returned to Slot 1.' : 'Item placed.';
+        send('ui_drop_valid');
+      }
+      if (restoreFocus) item.focus({ preventScroll: true });
+    }
+    listen(item, 'pointerdown', (event) => {
+      if (event.button !== 0 || !event.isPrimary || drag || isEditing()) return;
+      event.preventDefault();
+      item.focus({ preventScroll: true });
+      item.setPointerCapture(event.pointerId);
+      startDrag({ pointerId: event.pointerId, x: event.clientX, y: event.clientY });
+    });
+    listen(item, 'pointermove', (event) => {
+      if (event.pointerId !== drag?.pointerId) return;
+      item.style.translate = `${event.clientX - drag.x}px ${event.clientY - drag.y}px`;
+    });
+    listen(item, 'pointerup', (event) => {
+      if (event.pointerId !== drag?.pointerId) return;
+      const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-drop]');
+      finishDrag(dragArea.contains(slot) ? slot : null);
+    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      listen(item, type, (event) => { if (event.pointerId === drag?.pointerId) finishDrag(); });
+    }
+    listen(dragArea, 'keydown', (event) => {
+      if (isEditing() || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (drag && event.key === 'Escape') {
+        event.preventDefault();
+        finishDrag(null, true);
+      } else if (event.key === 'Enter' && (event.target === item || slots.includes(event.target))) {
+        event.preventDefault();
+        if (event.repeat || drag?.pointerId !== undefined) return;
+        if (drag) finishDrag(event.target.closest('[data-drop]'), true);
+        else if (event.target === item) {
+          startDrag({});
+          slots.find(target => target.parentElement !== item.parentElement).focus();
+        }
+      } else if (drag && drag.pointerId === undefined) {
+        if (event.key === 'Tab') finishDrag();
+        const index = slots.indexOf(event.target);
+        if (index >= 0 && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+          event.preventDefault();
+          const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+          moveFocus(slots[index + step], event.key);
+        }
+      }
+    });
+    listen(dragArea, 'focusout', (event) => {
+      if (!dragArea.contains(event.relatedTarget)) finishDrag();
+    });
+    listen(window, 'blur', () => { finishHold(); finishDrag(); });
+
     onLayout();
     return () => {
       abort.abort();
+      cancelAnimationFrame(holdFrame);
       if (dialog.open) dialog.close();
       if (nativePopover && selectOpen) optionList.hidePopover();
       for (const timer of timers) clearTimeout(timer);

@@ -274,7 +274,7 @@
       moveCandidate(event.key === 'ArrowLeft' ? -1 : 1);
       return;
     }
-    if (event.key === 'Escape' && audition && !document.querySelector('dialog[open]') && !wireSound && !gesture) {
+    if (event.key === 'Escape' && !event.defaultPrevented && audition && !document.querySelector('dialog[open]') && !wireSound && !gesture) {
       event.preventDefault(); cancelAudition();
     }
   });
@@ -331,8 +331,14 @@
   }
   function renderSlots() {
     const list = $('#slot-list');
+    const groupsToMove = [['Hold', 'Buttons'], ['Drag & Drop', 'Scrolling']];
+    const events = core.EVENTS.filter(event => !groupsToMove.some(([group]) => event.group === group));
+    for (const [group, afterGroup] of groupsToMove) {
+      const position = events.findLastIndex(event => event.group === afterGroup) + 1;
+      events.splice(position, 0, ...core.EVENTS.filter(event => event.group === group));
+    }
     let group = '';
-    for (const event of core.EVENTS) {
+    for (const event of events) {
       if (event.group !== group) {
         group = event.group;
         list.append(element('h3', 'slot-group-title', group));
@@ -859,8 +865,12 @@
           firedTimers.delete(key);
         }, 220));
       }
-      void player.play(eventId, sound.blob).catch(error => notify(error.message, true));
+      return player.play(eventId, sound.blob).then(started => started ? sound.name : null).catch(error => {
+        notify(error.message, true);
+        return null;
+      });
     }
+    return null;
   }
   SFXStand.mount($('#game-host'), { emit, isEditing, onLayout: scheduleWires });
   const game = SFXGame.create($('#play-host'), { onEvent: emit, onVolume: value => player.setVolume(value) });
@@ -1317,7 +1327,7 @@
   }
   document.addEventListener('keydown', event => {
     if (event.code !== 'Space' || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || activeView !== 'stand') return;
-    if (document.querySelector('dialog[open]') || assignmentContext || event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    if (document.querySelector('dialog[open]') || assignmentContext || event.target.closest('input, textarea, select, .game-hold, [contenteditable]:not([contenteditable="false"])')) return;
     spacePan = true;
     viewport.classList.add('is-pan-ready');
     if (event.target === document.body || event.target === viewport || event.target === canvas || event.target.matches('.sound-card__header')) event.preventDefault();

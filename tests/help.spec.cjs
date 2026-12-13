@@ -87,9 +87,9 @@ test('opening help cancels a pending wire and Escape from game help never pauses
   await expect(page.locator('#wires .wire-preview')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.locator('[data-view="game"]').click();
-  await page.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Press to play', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'New game', exact: true }).press('Enter');
-  await expect(page.getByRole('heading', { name: "World's Edge" })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Loot cards' })).toBeVisible();
   await page.evaluate(() => { window.__sfxEvents.length = 0; });
   await page.getByRole('button', { name: 'Help for Game', exact: true }).click();
   await page.keyboard.press('Escape');
