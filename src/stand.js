@@ -35,7 +35,7 @@
       <section class="game-section">
         ${heading('Main menu', [['ui_menu_hover', 'Hover'], ['ui_menu_click', 'Click'], ['ui_focus_move', 'Focus Move']])}
         <div class="game-menu">${menu.map(([key, label]) => `<button type="button" class="game-menu-button" data-action="menu-${key}" data-hover="ui_menu_hover">${label}</button>`).join('')}</div>
-        <p class="game-hint">Use the arrow keys to move focus.</p>
+        <p class="game-hint">Use the arrow keys to move focus. Other controls share the Focus Move sound.</p>
       </section>
       <section class="game-section game-section-modal">
         ${heading('Dialog', [['ui_modal_open', 'Open'], ['ui_modal_close', 'Close'], ['ui_close_click', 'Close button']])}

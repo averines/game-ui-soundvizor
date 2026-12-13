@@ -733,7 +733,10 @@ test('all eight new events play assigned audio offline and survive project save,
   await open(page);
   const headings = await page.locator('#slot-list .slot-group-title').allTextContents();
   expect(headings[headings.indexOf('Buttons') + 1]).toBe('Hold');
+  expect(headings[headings.indexOf('Main menu') + 1]).toBe('Navigation');
   expect(headings[headings.indexOf('Scrolling') + 1]).toBe('Drag & Drop');
+  await expect(page.locator('#slot-list .slot-group-title:text-is("Navigation") + .event-slot')).toHaveAttribute('data-event', 'ui_focus_move');
+  await expect(page.locator('#game-host').getByText('Other controls share the Focus Move sound.', { exact: false })).toBeVisible();
   await importAudio(page, [firstAudio]);
   for (const id of ids) {
     await expect(page.locator(`#game-host .port--input[data-event="${id}"]`)).toHaveCount(1);

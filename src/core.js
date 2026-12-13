@@ -6,6 +6,7 @@
     ['Buttons', [['ui_button_hover', 'Button · hover'], ['ui_button_click', 'Button · click'], ['ui_button_disabled_click', 'Button · disabled click'], ['ui_back_click', 'Back · click'], ['ui_close_click', 'Close · click']]],
     ['Hold', [['ui_hold_start', 'Hold Start'], ['ui_hold_progress', 'Hold Progress'], ['ui_hold_complete', 'Hold Complete'], ['ui_hold_cancel', 'Hold Cancel']]],
     ['Main menu', [['ui_menu_hover', 'Menu · hover'], ['ui_menu_click', 'Menu · click']]],
+    ['Navigation', [['ui_focus_move', 'Focus Move']]],
     ['Dialog', [['ui_modal_open', 'Dialog · open'], ['ui_modal_close', 'Dialog · close']]],
     ['Tabs', [['ui_tab_hover', 'Tabs · hover'], ['ui_tab_select', 'Tabs · select']]],
     ['Toggles', [
@@ -16,8 +17,7 @@
     ]],
     ['Scrolling', [['ui_scroll_step', 'Scrolling · step'], ['ui_scroll_boundary', 'Scrolling · boundary']]],
     ['Drag & Drop', [['ui_drag_start', 'Drag Start'], ['ui_drop_valid', 'Drop Valid'], ['ui_drop_invalid', 'Drop Invalid']]],
-    ['Notifications', [['ui_notification_info', 'Notification · info'], ['ui_notification_success', 'Notification · success'], ['ui_notification_warning', 'Notification · warning']]],
-    ['Focus', [['ui_focus_move', 'Focus Move']]]
+    ['Notifications', [['ui_notification_info', 'Notification · info'], ['ui_notification_success', 'Notification · success'], ['ui_notification_warning', 'Notification · warning']]]
   ];
   const EVENTS = Object.freeze(groups.flatMap(([group, definitions]) => definitions.map(([id, label]) => Object.freeze({ id, label, group }))));
 
