@@ -113,14 +113,6 @@
 .play-main { background: var(--play-base); }
 
 .play-main, .play-pause { padding-block-start: calc(var(--play-inset-y) + 5px); }
-.play-settings .play-title::before {
-  content: '';
-  display: block;
-  inline-size: 30px;
-  block-size: 3px;
-  margin-block-end: 16px;
-  background: var(--play-accent);
-}
 
 .play-main__actions { display: flex; align-items: end; justify-content: space-between; gap: clamp(12px, 2.1cqi, 32px); }
 .play-main__actions > .play-menu { min-inline-size: 0; }
