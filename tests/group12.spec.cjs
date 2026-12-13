@@ -122,30 +122,34 @@ async function settleAudio(page) {
 test('search dims nonmatches without moving cards, changing selection or creating history', async ({ page }) => {
   await open(page);
   await importAudio(page);
-  await card(page, firstAudio.name).locator('.sound-card__header').click();
+  const match = card(page, firstAudio.name);
+  const search = page.locator('#sound-search');
   const before = await positions(page);
-  const selectedShadow = await card(page, firstAudio.name).evaluate(element => getComputedStyle(element).boxShadow);
+  const { borderBottomColor, boxShadow } = await match.evaluate(element => {
+    const style = getComputedStyle(element);
+    return { borderBottomColor: style.borderBottomColor, boxShadow: style.boxShadow };
+  });
   const stored = await state(page);
-  await page.locator('#sound-search').fill('ÉCHO-click');
-  await expect(card(page, firstAudio.name)).toHaveClass(/is-search-match/);
-  await expect(card(page, firstAudio.name)).toHaveClass(/is-selected/);
+  await search.fill('ÉCHO-click');
   await expect(card(page, secondAudio.name)).toHaveClass(/is-filtered-out/);
-  await expect(card(page, firstAudio.name)).not.toHaveCSS('box-shadow', 'none');
-  await expect.poll(() => card(page, firstAudio.name).evaluate(element => getComputedStyle(element).boxShadow)).not.toBe(selectedShadow);
   await expect.poll(() => card(page, secondAudio.name).evaluate(element => Number(getComputedStyle(element).opacity))).toBeLessThan(0.25);
+  await expect(match).toHaveCSS('opacity', '1');
+  await expect(match).toHaveCSS('outline-style', 'none');
+  await expect(match).toHaveCSS('box-shadow', boxShadow);
+  await expect(match).toHaveCSS('border-bottom-color', borderBottomColor);
   expect(await positions(page)).toEqual(before);
   expect(await state(page)).toEqual(stored);
 
-  await page.locator('#sound-search').fill('nothing-matches');
+  await match.locator('.sound-card__header').click();
+  await expect(match).toHaveCSS('outline-style', 'solid');
+  await search.fill('nothing-matches');
   await expect(page.locator('.sound-card.is-filtered-out')).toHaveCount(3);
-  await expect(page.locator('.sound-card.is-search-match')).toHaveCount(0);
-  await page.locator('#sound-search').fill('');
+  await search.fill('');
   await expect(page.locator('.sound-card.is-filtered-out')).toHaveCount(0);
-  await expect(page.locator('.sound-card.is-search-match')).toHaveCount(0);
-  await expect(card(page, firstAudio.name)).toHaveClass(/is-selected/);
+  await expect(match).toHaveClass(/is-selected/);
   expect(await positions(page)).toEqual(before);
-  await page.locator('#sound-search').fill('native text undo');
-  await page.locator('#sound-search').press('Control+z');
+  await search.fill('native text undo');
+  await search.press('Control+z');
   await expect(cards(page)).toHaveCount(3);
   expect(await state(page)).toEqual(stored);
 });

@@ -199,7 +199,6 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 .sound-filter__input:focus-visible+.sound-filter__option{outline:2px solid var(--accent);outline-offset:-2px}
 .sound-card{padding:9px 10px 8px;transition:opacity .12s,box-shadow .12s}
 .sound-card.is-filtered-out{opacity:var(--filtered-sound-opacity)}
-.sound-card.is-search-match{box-shadow:0 0 16px 3px var(--accent-bg);border-bottom-color:var(--accent)}
 .sound-card.is-selected{outline:1px solid var(--sound-color,var(--accent));outline-offset:0}
 .sound-card.is-candidate{outline:2px dashed var(--warn);outline-offset:3px}
 .sound-card__meta>.port--output{transform:translateX(18px)}
@@ -320,7 +319,6 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 .mode-help__body .mode-help__tips{margin:0;padding-block-start:var(--sp-5);border-block-start:1px solid var(--border);color:var(--muted);font-size:var(--fs-xs)}
 .sound-card__play{color:var(--sound-color,var(--accent))}
 .sound-card__play:hover{background:var(--panel-3)}
-.sound-card.is-search-match{box-shadow:0 0 0 2px var(--accent-dim);border-bottom-color:var(--accent)}
 .sound-card__tooltip,.assignment-menu{background:var(--panel-3);border-color:var(--border);box-shadow:var(--shadow-popup)}
 .slot-group-title{font-family:var(--font);font-size:var(--fs-xs);font-weight:700;letter-spacing:.05em}
 .event-slot__file{font-family:var(--font)}
@@ -352,7 +350,6 @@ dialog h2{color:var(--text-strong)}
 @media(forced-colors:active){
   :root{--bg:Canvas;--panel:Canvas;--panel-2:Canvas;--panel-3:Canvas;--viewport-bg:Canvas;--text:CanvasText;--text-strong:CanvasText;--muted:CanvasText;--text-dim:CanvasText;--border:ButtonText;--control-border:ButtonText;--accent:Highlight;--accent-dim:Highlight;--accent-hover:Highlight;--accent-bg:Canvas;--on-accent:HighlightText;--danger:LinkText;--warn:LinkText;--ok:LinkText}
   .view-switch__button.is-active{forced-color-adjust:none}
-  .sound-card.is-search-match{border-style:dashed;outline:2px solid Highlight}
   .sound-card.is-selected,.port.is-connected{outline:2px solid Highlight}
   .game-range::-webkit-slider-runnable-track,.play-setting input[type=range]::-webkit-slider-runnable-track{background:Canvas;border:1px solid ButtonText}
   .game-range::-webkit-slider-thumb,.play-setting input[type=range]::-webkit-slider-thumb{background:Highlight;border:1px solid ButtonText}
@@ -3993,9 +3990,7 @@ dialog h2{color:var(--text-strong)}
   function updateFilters() {
     for (const sound of state.sounds) {
       const card = cardElements.get(sound.id);
-      const matches = matchesSound(sound);
-      card?.classList.toggle('is-filtered-out', !matches);
-      card?.classList.toggle('is-search-match', matches && searchQuery !== '');
+      card?.classList.toggle('is-filtered-out', !matchesSound(sound));
     }
     updateEventTools(); refreshAudition();
     scheduleWires();

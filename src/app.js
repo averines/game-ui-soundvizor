@@ -174,9 +174,7 @@
   function updateFilters() {
     for (const sound of state.sounds) {
       const card = cardElements.get(sound.id);
-      const matches = matchesSound(sound);
-      card?.classList.toggle('is-filtered-out', !matches);
-      card?.classList.toggle('is-search-match', matches && searchQuery !== '');
+      card?.classList.toggle('is-filtered-out', !matchesSound(sound));
     }
     updateEventTools(); refreshAudition();
     scheduleWires();

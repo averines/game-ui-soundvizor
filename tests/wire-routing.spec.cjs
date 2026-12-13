@@ -357,7 +357,6 @@ test('Unused dims cards and their wires without highlighting matches or showing 
 
   const filters = page.getByRole('group', { name: 'Sound filter' });
   await filters.getByText('Unused', { exact: true }).click();
-  await expect(unusedCard).not.toHaveClass(/is-search-match/);
   await expect(unusedCard).toHaveCSS('outline-style', 'none');
   await expect(cover).toHaveCSS('opacity', '0.16');
   for (const wire of [standWire, listWire]) await expect(wire).toHaveCSS('opacity', '0.16');

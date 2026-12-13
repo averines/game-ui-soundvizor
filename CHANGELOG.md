@@ -14,7 +14,7 @@
 - Open event context menus from Events and Playground to disconnect a sound or keep the event silent.
 - Follow shared wire routes from sound cards to their branches beside Events.
 - Use dark, opaque wires by default and brighten connections from selected sound cards.
-- Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
+- Dim cards and their wires during search and filtering, and hide wires under cards.
 - Assign a Button attention sound and hover over Attention button in Playground for an accent glow and repeating audio that stop when you move away.
 - Increase the spacing around the divider above Attention button in Playground.
 - Label the compact hold control Hold button.
