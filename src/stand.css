@@ -43,7 +43,7 @@
 .game-menu-button:hover, .game-menu-button.game-feedback { border-color: var(--accent); background: var(--accent-bg); }
 .game-control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .game-hint { color: var(--game-muted); font-size: var(--fs-xxs); line-height: 1.5; }
-.game-attention-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-5); margin-block-start: var(--sp-4); padding-block-start: var(--sp-4); border-block-start: 1px solid var(--game-line); }
+.game-attention-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-5); margin-block-start: var(--sp-6); padding-block-start: var(--sp-6); border-block-start: 1px solid var(--game-line); }
 .game-attention-row > .game-events { justify-self: end; margin: 0; }
 .game-attention-row > .game-hint { grid-column: 1 / -1; margin: 0; }
 .game-attention.is-previewing { box-shadow: 0 0 0 2px color-mix(in srgb, var(--game-accent) 35%, transparent); }

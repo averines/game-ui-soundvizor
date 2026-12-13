@@ -16,6 +16,7 @@
 - Use dark, opaque wires by default and brighten connections from selected sound cards.
 - Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
 - Assign a Button attention sound and hover over Attention btn in Playground for an accent glow and repeating audio that stop when you move away.
+- Increase the spacing around the divider above Attention btn in Playground.
 - List Button attention after Back and Close in Events and Export.
 - Claim the reward card in Game after its reveal. The button pulses and repeats the assigned Button attention sound until claimed.
 - Hide Game notifications after two seconds.
