@@ -43,6 +43,8 @@
 .game-menu-button:hover, .game-menu-button.game-feedback { border-color: var(--accent); background: var(--accent-bg); }
 .game-control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .game-hint { color: var(--game-muted); font-size: var(--fs-xxs); line-height: 1.5; }
+.game-attention-row { margin-block-start: var(--sp-4); }
+.game-attention-row > .game-hint { margin: 0; }
 .game-hold, .game-drag-item { touch-action: none; }
 .game-hold-row { container-type: inline-size; }
 .game-hold-row > .game-hint { text-align: end; }

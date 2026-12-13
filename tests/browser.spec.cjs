@@ -45,7 +45,7 @@ async function open(page) {
   await page.addInitScript(observeEvents);
   await page.goto(appUrl);
   await expect(page.locator('body')).not.toHaveAttribute('data-save-state', 'loading');
-  await expect(page.locator('#slot-list .event-slot')).toHaveCount(37);
+  await expect(page.locator('#slot-list .event-slot')).toHaveCount(38);
 }
 
 async function importSounds(page, files = [audioFile('click.wav'), audioFile('hover.wav', hoverBytes)]) {

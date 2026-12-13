@@ -52,6 +52,30 @@ async function emulatedTouch(page) {
   return (type, point) => session.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
 }
 
+test('Attention previews once per hover and activation only plays the ordinary click', async ({ page }) => {
+  await page.clock.install();
+  await mountStand(page);
+  const attention = page.getByRole('button', { name: 'Attention', exact: true });
+  const attentionEvents = () => page.evaluate(() => events.filter(event => event === 'ui_button_attention'));
+  await expect(attention).toHaveAccessibleDescription(/Hover to preview.*when a button starts flashing/);
+  await attention.press('Enter');
+  const touch = await emulatedTouch(page);
+  await touch('touchStart', await center(attention));
+  await touch('touchEnd');
+  expect(await page.evaluate(() => events)).toEqual(['ui_button_click', 'ui_button_click']);
+  await page.clock.fastForward(5000);
+  expect(await attentionEvents()).toEqual([]);
+
+  await page.mouse.move(0, 0);
+  await attention.hover();
+  await attention.click();
+  await page.clock.fastForward(5000);
+  expect(await attentionEvents()).toEqual(['ui_button_attention']);
+  await page.mouse.move(0, 0);
+  await attention.hover();
+  expect(await attentionEvents()).toEqual(['ui_button_attention', 'ui_button_attention']);
+});
+
 test('Hold follows Buttons and Drag & Drop follows Scrolling in Playground', async ({ page }) => {
   await mountStand(page);
   const sections = await page.getByRole('heading', { level: 3 }).allTextContents();
@@ -324,7 +348,7 @@ test('stand routes avoid labels and assigning or hiding wires never shifts its l
       }
       return { collisions, rails, height: root.getBoundingClientRect().height, overflow: root.scrollWidth > root.clientWidth };
     });
-    expect(geometry.rails).toBe(37);
+    expect(geometry.rails).toBe(38);
     expect(geometry.collisions).toEqual([]);
     expect(geometry.overflow).toBe(false);
     expect(geometry.height).toBe(baseHeight);

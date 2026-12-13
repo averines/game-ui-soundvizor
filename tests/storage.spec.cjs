@@ -28,7 +28,7 @@ async function open(page) {
   await page.goto(appUrl);
   await expect(page.locator('#add-files')).toBeEnabled();
   await expect(page.locator('body')).not.toHaveAttribute('data-save-state', 'loading');
-  await expect(page.locator('#slot-list .event-slot')).toHaveCount(37);
+  await expect(page.locator('#slot-list .event-slot')).toHaveCount(38);
 }
 
 async function workspace(page, operation = 'read', value) {

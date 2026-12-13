@@ -3,7 +3,7 @@
 
   const groups = [
     ['Start', [['ui_start_hover', 'Start · hover'], ['ui_start_click', 'Start · click'], ['ui_start_transition', 'Go to main menu']]],
-    ['Buttons', [['ui_button_hover', 'Button · hover'], ['ui_button_click', 'Button · click'], ['ui_button_disabled_click', 'Button · disabled click'], ['ui_back_click', 'Back · click'], ['ui_close_click', 'Close · click']]],
+    ['Buttons', [['ui_button_hover', 'Button · hover'], ['ui_button_click', 'Button · click'], ['ui_button_disabled_click', 'Button · disabled click'], ['ui_button_attention', 'Button · attention'], ['ui_back_click', 'Back · click'], ['ui_close_click', 'Close · click']]],
     ['Hold', [['ui_hold_start', 'Hold Start'], ['ui_hold_progress', 'Hold Progress'], ['ui_hold_complete', 'Hold Complete'], ['ui_hold_cancel', 'Hold Cancel']]],
     ['Main menu', [['ui_menu_hover', 'Menu · hover'], ['ui_menu_click', 'Menu · click']]],
     ['Navigation', [['ui_focus_move', 'Focus Move']]],

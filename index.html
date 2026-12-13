@@ -403,6 +403,8 @@ dialog h2{color:var(--text-strong)}
 .game-menu-button:hover, .game-menu-button.game-feedback { border-color: var(--accent); background: var(--accent-bg); }
 .game-control-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .game-hint { color: var(--game-muted); font-size: var(--fs-xxs); line-height: 1.5; }
+.game-attention-row { margin-block-start: var(--sp-4); }
+.game-attention-row > .game-hint { margin: 0; }
 .game-hold, .game-drag-item { touch-action: none; }
 .game-hold-row { container-type: inline-size; }
 .game-hold-row > .game-hint { text-align: end; }
@@ -1310,7 +1312,7 @@ dialog h2{color:var(--text-strong)}
 
   const groups = [
     ['Start', [['ui_start_hover', 'Start · hover'], ['ui_start_click', 'Start · click'], ['ui_start_transition', 'Go to main menu']]],
-    ['Buttons', [['ui_button_hover', 'Button · hover'], ['ui_button_click', 'Button · click'], ['ui_button_disabled_click', 'Button · disabled click'], ['ui_back_click', 'Back · click'], ['ui_close_click', 'Close · click']]],
+    ['Buttons', [['ui_button_hover', 'Button · hover'], ['ui_button_click', 'Button · click'], ['ui_button_disabled_click', 'Button · disabled click'], ['ui_button_attention', 'Button · attention'], ['ui_back_click', 'Back · click'], ['ui_close_click', 'Close · click']]],
     ['Hold', [['ui_hold_start', 'Hold Start'], ['ui_hold_progress', 'Hold Progress'], ['ui_hold_complete', 'Hold Complete'], ['ui_hold_cancel', 'Hold Cancel']]],
     ['Main menu', [['ui_menu_hover', 'Menu · hover'], ['ui_menu_click', 'Menu · click']]],
     ['Navigation', [['ui_focus_move', 'Focus Move']]],
@@ -3004,11 +3006,15 @@ dialog h2{color:var(--text-strong)}
         <button type="button" class="game-menu-button game-start-button" data-action="start" data-hover="ui_start_hover">Boot screen action</button>
       </section>
       <section class="game-section">
-        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_back_click', 'Back']])}
+        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_button_attention', 'Attention'], ['ui_back_click', 'Back']])}
         <div class="game-action-grid">
           <button type="button" class="game-button game-button--neutral" data-action="button-click" data-hover="ui_button_hover">Just btn</button>
           <button type="button" class="game-button game-unavailable" aria-disabled="true" data-action="button-disabled" data-hover="ui_button_hover" title="Click to test the disabled action sound">Disabled btn</button>
           <button type="button" class="game-button" data-action="back" data-hover="ui_button_hover">Back btn</button>
+        </div>
+        <div class="game-control-row game-attention-row">
+          <button type="button" class="game-button game-primary game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention</button>
+          <p class="game-hint" id="${uid}-attention-hint">Hover to preview. In a game, the sound plays once when a button starts flashing to draw attention.</p>
         </div>
       </section>
       <section class="game-section">
@@ -3097,6 +3103,9 @@ dialog h2{color:var(--text-strong)}
     for (const button of $$('[data-hover]')) {
       listen(button, 'pointerenter', () => send(button.dataset.hover));
     }
+    listen($('.game-attention'), 'pointerenter', (event) => {
+      if (event.pointerType !== 'touch' && event.buttons === 0) send('ui_button_attention');
+    });
 
     const dialog = $('.game-dialog');
     listen(dialog, 'close', () => {

@@ -18,11 +18,15 @@
         <button type="button" class="game-menu-button game-start-button" data-action="start" data-hover="ui_start_hover">Boot screen action</button>
       </section>
       <section class="game-section">
-        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_back_click', 'Back']])}
+        ${heading('Buttons', [['ui_button_hover', 'Hover'], ['ui_button_click', 'Click'], ['ui_button_disabled_click', 'Disabled click'], ['ui_button_attention', 'Attention'], ['ui_back_click', 'Back']])}
         <div class="game-action-grid">
           <button type="button" class="game-button game-button--neutral" data-action="button-click" data-hover="ui_button_hover">Just btn</button>
           <button type="button" class="game-button game-unavailable" aria-disabled="true" data-action="button-disabled" data-hover="ui_button_hover" title="Click to test the disabled action sound">Disabled btn</button>
           <button type="button" class="game-button" data-action="back" data-hover="ui_button_hover">Back btn</button>
+        </div>
+        <div class="game-control-row game-attention-row">
+          <button type="button" class="game-button game-primary game-attention" data-action="button-click" aria-describedby="${uid}-attention-hint">Attention</button>
+          <p class="game-hint" id="${uid}-attention-hint">Hover to preview. In a game, the sound plays once when a button starts flashing to draw attention.</p>
         </div>
       </section>
       <section class="game-section">
@@ -111,6 +115,9 @@
     for (const button of $$('[data-hover]')) {
       listen(button, 'pointerenter', () => send(button.dataset.hover));
     }
+    listen($('.game-attention'), 'pointerenter', (event) => {
+      if (event.pointerType !== 'touch' && event.buttons === 0) send('ui_button_attention');
+    });
 
     const dialog = $('.game-dialog');
     listen(dialog, 'close', () => {

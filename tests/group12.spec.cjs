@@ -46,7 +46,7 @@ async function open(page) {
   });
   await page.goto(appUrl);
   await expect(page.locator('#add-files')).toBeEnabled();
-  await expect(page.locator('#slot-list .event-slot')).toHaveCount(37);
+  await expect(page.locator('#slot-list .event-slot')).toHaveCount(38);
 }
 
 async function importAudio(page, files = [firstAudio, secondAudio, thirdAudio]) {
@@ -694,8 +694,8 @@ test('bundle audio, CSV and versioned manifest describe one snapshot including e
   expect(entries.get('audio/ui_start_hover.wav')).toEqual(firstAudio.buffer);
   const manifest = JSON.parse(entries.get('manifest.json').toString('utf8'));
   expect(manifest.schemaVersion).toBe(1);
-  expect(manifest.events).toHaveLength(37);
-  expect(new Set(manifest.events.map(event => event.eventId)).size).toBe(37);
+  expect(manifest.events).toHaveLength(38);
+  expect(new Set(manifest.events.map(event => event.eventId)).size).toBe(38);
   expect(manifest.events.find(event => event.eventId === 'ui_start_click')).toMatchObject({ status: 'ready', file: 'audio/custom-start.wav' });
   expect(manifest.events.find(event => event.eventId === 'ui_tab_select')).toMatchObject({ status: 'silent', file: null });
   expect(manifest.events.find(event => event.eventId === 'ui_button_click')).toMatchObject({ status: 'unassigned', file: null });
@@ -724,9 +724,9 @@ test('bundle audio, CSV and versioned manifest describe one snapshot including e
   expect(downloads).toEqual([]);
 });
 
-test('all eight new events play assigned audio offline and survive project save, restore and bundle export', async ({ page, browser }) => {
+test('Attention, Focus Move, Hold and drag events play offline and survive project save, restore and bundle export', async ({ page, browser }) => {
   const ids = [
-    'ui_focus_move', 'ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_hold_cancel',
+    'ui_button_attention', 'ui_focus_move', 'ui_hold_start', 'ui_hold_progress', 'ui_hold_complete', 'ui_hold_cancel',
     'ui_drag_start', 'ui_drop_valid', 'ui_drop_invalid'
   ];
   await page.context().setOffline(true);
@@ -747,9 +747,11 @@ test('all eight new events play assigned audio offline and survive project save,
 
   const hold = page.getByRole('button', { name: 'Hold to confirm' });
   const item = page.getByRole('button', { name: 'Item', exact: true });
+  await page.getByRole('button', { name: 'Attention', exact: true }).hover();
+  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(1);
   await page.getByRole('button', { name: 'Menu item 1' }).press('ArrowDown');
   await hold.press('Space');
-  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(3);
+  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(4);
   await hold.focus();
   await page.keyboard.down('Space');
   await expect(hold).toHaveCSS('--hold-progress', '100%');
@@ -757,11 +759,11 @@ test('all eight new events play assigned audio offline and survive project save,
   await item.press('Enter');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
-  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(9);
+  await expect.poll(() => page.evaluate(() => window.__group12Starts.length)).toBe(10);
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   const sequence = [
-    'ui_focus_move', 'ui_hold_start', 'ui_hold_cancel',
+    'ui_button_attention', 'ui_focus_move', 'ui_hold_start', 'ui_hold_cancel',
     'ui_hold_start', 'ui_hold_progress', 'ui_hold_complete',
     'ui_drag_start', 'ui_focus_move', 'ui_drop_invalid', 'ui_drag_start', 'ui_drop_valid'
   ];

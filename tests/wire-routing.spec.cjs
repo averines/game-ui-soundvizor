@@ -4,7 +4,7 @@ const { pathToFileURL } = require('node:url');
 
 const appUrl = pathToFileURL(path.join(__dirname, '../index.html')).href;
 const menuIds = ['ui_menu_hover', 'ui_menu_click'];
-const buttonIds = ['ui_button_hover', 'ui_button_click', 'ui_button_disabled_click', 'ui_back_click'];
+const buttonIds = ['ui_button_hover', 'ui_button_click', 'ui_button_disabled_click', 'ui_button_attention', 'ui_back_click'];
 const source = page => page.locator('.sound-card .port--output');
 const standPort = (page, id) => page.locator(`#game-host .port--input[data-event="${id}"]`);
 const listPort = (page, id) => page.locator(`#slot-list .port--input[data-event="${id}"]`);
@@ -172,6 +172,7 @@ test('routing and endpoint counts survive resize, scrolling and panel fallback w
   await page.getByRole('button', { name: 'Hide playground', exact: true }).click();
   await expect(page.locator('#wires path')).toHaveCount(0);
   await page.getByRole('button', { name: 'Show events', exact: true }).click();
+  await listPort(page, 'ui_menu_click').evaluate(port => port.scrollIntoView({ block: 'nearest' }));
   await expectRouting(page, ids, 'list');
   await page.getByRole('button', { name: 'Show playground', exact: true }).click();
   await expectRouting(page, ids);

@@ -8,15 +8,15 @@ const core = context.SFXCore;
 const bytes = new Blob([new Uint8Array([1, 2, 3])]);
 const sound = { id: 'one', name: 'original.take.WAV', blob: bytes };
 
-test('catalog has 37 unique immutable events with shared menu and tabs and five button events', () => {
-  assert.equal(core.EVENTS.length, 37);
-  assert.equal(new Set(core.EVENTS.map(event => event.id)).size, 37);
+test('catalog has 38 unique immutable events with shared menu and tabs and six button events', () => {
+  assert.equal(core.EVENTS.length, 38);
+  assert.equal(new Set(core.EVENTS.map(event => event.id)).size, 38);
   assert.ok(Object.isFrozen(core.EVENTS));
   assert.ok(core.EVENTS.every(event => event.group && event.label && Object.isFrozen(event)));
   assert.equal(core.EVENTS.filter(event => event.group === 'Tabs').map(event => event.id).join(','), 'ui_tab_hover,ui_tab_select');
   assert.equal(core.EVENTS.find(event => event.id === 'ui_tab_hover').label, 'Tabs · hover');
   assert.equal(core.EVENTS.find(event => event.id === 'ui_tab_select').label, 'Tabs · select');
-  assert.equal(core.EVENTS.filter(event => event.group === 'Buttons').map(event => event.id).join(','), 'ui_button_hover,ui_button_click,ui_button_disabled_click,ui_back_click,ui_close_click');
+  assert.equal(core.EVENTS.filter(event => event.group === 'Buttons').map(event => event.id).join(','), 'ui_button_hover,ui_button_click,ui_button_disabled_click,ui_button_attention,ui_back_click,ui_close_click');
   assert.equal(core.EVENTS.some(event => event.id.startsWith('ui_action_')), false);
   assert.equal(core.EVENTS.filter(event => event.group === 'Main menu').map(event => `${event.id}:${event.label}`).join(','), 'ui_menu_hover:Menu · hover,ui_menu_click:Menu · click');
   assert.equal(core.EVENTS.some(event => /^ui_menu_(play|settings|exit)_/.test(event.id)), false);
@@ -222,7 +222,7 @@ test('export uses event or trimmed override and retains only source extension', 
   assert.equal(rows.find(row => row.eventId === 'ui_start_click').outputName, 'MyStart.WAV');
   assert.equal(rows.find(row => row.eventId === 'ui_start_hover').outputName, 'ui_start_hover.WAV');
   assert.equal(rows.filter(row => row.status === 'ready').length, 2);
-  assert.equal(rows.filter(row => row.status === 'unassigned').length, 35);
+  assert.equal(rows.filter(row => row.status === 'unassigned').length, core.EVENTS.length - 2);
 });
 
 test('Windows validation rejects paths, control characters, devices and excessive length', () => {
