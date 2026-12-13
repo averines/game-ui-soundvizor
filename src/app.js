@@ -25,7 +25,14 @@
     y: parseFloat(gridStyle.getPropertyValue('--sound-grid-y')),
     origin: parseFloat(gridStyle.getPropertyValue('--sound-grid-origin'))
   };
-  const palette = ['#77c2ce', '#b19dd9', '#daad85', '#d69cbc', '#8dc5a9', '#d5bf7e'];
+  const palette = [
+    { accent: '#77c2ce', wire: '#26393e' },
+    { accent: '#b19dd9', wire: '#352f41' },
+    { accent: '#daad85', wire: '#3f342b' },
+    { accent: '#d69cbc', wire: '#3e2f39' },
+    { accent: '#8dc5a9', wire: '#2b3a34' },
+    { accent: '#d5bf7e', wire: '#3e3829' }
+  ];
   for (const target of document.querySelectorAll('[data-icon]')) target.replaceChildren(SFXIcons.create(target.dataset.icon));
   let state = { schemaVersion: 1, sounds: [], assignments: {}, overrides: {}, silentEvents: [], wiresVisible: true, snapToGrid: true };
   const history = SFXProject.createHistory({ limit: 50 });
@@ -312,7 +319,7 @@
     $('#unlink-selected').disabled = workspaceBusy() || !Object.values(state.assignments).some(id => selectedSounds.has(id));
     for (const button of document.querySelectorAll('[data-align]')) button.disabled = busy || selected.length < 2;
   }
-  function soundColor(sound) { return palette[Math.max(0, Number(sound?.colorIndex) || 0) % palette.length]; }
+  function soundColor(sound, tone = 'accent') { return palette[Math.max(0, Number(sound?.colorIndex) || 0) % palette.length][tone]; }
   function setSelection(ids) {
     selectedSounds = new Set(Array.from(ids).filter(id => soundById(id)));
     for (const [soundId, card] of cardElements) card.classList.toggle('is-selected', selectedSounds.has(soundId));
@@ -1509,7 +1516,8 @@
         line.setAttribute('d', `M${from.x},${from.y} C${from.x + direction * curve},${from.y} ${to.x - direction * curve},${to.y} ${to.x},${to.y}`);
       }
       if (port) line.dataset.event = port.dataset.event;
-      line.setAttribute('stroke', color);
+      line.setAttribute('stroke', 'currentColor');
+      line.style.color = color;
       line.classList.toggle('is-selected', selected); line.classList.toggle('wire-preview', pending);
       line.classList.toggle('is-filtered-out', filtered);
       line.classList.toggle('wire-offscreen', offscreen);
@@ -1531,8 +1539,8 @@
       const target = visible || candidates.map(port => ({ port, point: offscreenEndpoint(port) })).find(entry => entry.point);
       if (!target) continue;
       const { port, point } = target;
-      const color = soundColor(sound);
       const selected = selectedSounds.has(soundId);
+      const color = soundColor(sound, selected ? 'accent' : 'wire');
       const filtered = card.classList.contains('is-filtered-out');
       const offscreen = !visible;
       if (port.closest('#slot-list')) {
@@ -1550,7 +1558,7 @@
       layer.classList.toggle('is-filtered-out', filtered);
       for (const { port, point, offscreen } of wires) {
         // Keep the other routes in place while the original assignment follows the pointer.
-        if (port.dataset.event !== wireOriginEvent) path(from, point, color, { selected, port, offscreen, track, layer });
+        if (port.dataset.event !== wireOriginEvent) path(from, point, color, { selected, filtered, port, offscreen, track, layer });
       }
       if (layer.childElementCount) svg.append(layer);
     }

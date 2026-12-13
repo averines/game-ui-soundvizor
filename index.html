@@ -88,7 +88,7 @@
   body{background:var(--bg);color:var(--text);min-width:1100px}button{color:inherit}button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:4px}button{border:0;background:none}a{color:inherit;text-decoration:none}::selection{color:var(--bg);background:var(--accent)}kbd{font:var(--fs-xs) var(--mono);border:1px solid var(--control-border);border-radius:var(--radius-sm);padding:2px 4px}small{font-size:var(--fs-xs)}button:disabled{opacity:.45}
 }
 @layer layout {
-  .app-header{height:44px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:flex-start;padding:0 16px;gap:20px}.brand{font-size:14px;font-weight:600;letter-spacing:-.3px}.workbench{display:grid;grid-template-columns:350px minmax(380px,1fr) 270px;gap:14px;padding:0 16px;height:calc(100dvh - 66px);min-height:480px}.panel{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface);display:flex;flex-direction:column;min-width:0}.panel-heading{display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:0 var(--sp-5);border-bottom:1px solid var(--line);gap:8px}.panel-heading h2{font-size:var(--fs-sm);font-weight:600}.game-host-scroll{overflow:auto;flex:1;overscroll-behavior:contain}.sound-viewport{overflow:auto;flex:1;position:relative;overscroll-behavior:contain}.sound-canvas{position:relative;min-height:100%;min-width:100%;background-color:var(--viewport-bg);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:20px 20px;background-position:9px 9px}.slot-list{overflow:auto;flex:1;padding:0 13px 15px;overscroll-behavior:contain}main{padding-top:10px}.wires{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:20;overflow:hidden}.wires path{fill:none;stroke-width:1.7;opacity:.55}.wires path.is-selected{stroke-width:2.5;opacity:1}.wires .wire-preview{stroke:var(--accent);stroke-dasharray:5 5;opacity:.9}.export-table-wrap{margin:0 16px 16px;border:1px solid var(--line);border-radius:var(--radius);overflow:auto}.export-toolbar{display:flex;align-items:center;justify-content:space-between;margin:0 16px 12px;gap:18px}.export-toolbar>div{display:flex;gap:9px}.export-toolbar p{color:var(--muted)}
+  .app-header{height:44px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:flex-start;padding:0 16px;gap:20px}.brand{font-size:14px;font-weight:600;letter-spacing:-.3px}.workbench{display:grid;grid-template-columns:350px minmax(380px,1fr) 270px;gap:14px;padding:0 16px;height:calc(100dvh - 66px);min-height:480px}.panel{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface);display:flex;flex-direction:column;min-width:0}.panel-heading{display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:0 var(--sp-5);border-bottom:1px solid var(--line);gap:8px}.panel-heading h2{font-size:var(--fs-sm);font-weight:600}.game-host-scroll{overflow:auto;flex:1;overscroll-behavior:contain}.sound-viewport{overflow:auto;flex:1;position:relative;overscroll-behavior:contain}.sound-canvas{position:relative;min-height:100%;min-width:100%;background-color:var(--viewport-bg);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:20px 20px;background-position:9px 9px}.slot-list{overflow:auto;flex:1;padding:0 13px 15px;overscroll-behavior:contain}main{padding-top:10px}.wires{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:20;overflow:hidden}.wires path{fill:none;stroke-width:1.7}.wires path.is-selected{stroke-width:2.5}.wires .wire-preview{stroke:var(--accent);stroke-dasharray:5 5;opacity:.9}.export-table-wrap{margin:0 16px 16px;border:1px solid var(--line);border-radius:var(--radius);overflow:auto}.export-toolbar{display:flex;align-items:center;justify-content:space-between;margin:0 16px 12px;gap:18px}.export-toolbar>div{display:flex;gap:9px}.export-toolbar p{color:var(--muted)}
   @media(min-width:1500px){.workbench{grid-template-columns:400px minmax(450px,1fr) 290px;gap:18px}.workbench{height:calc(100dvh - 66px)}}
 }
 @layer components {
@@ -98,9 +98,7 @@
 
 .selection-box{position:absolute;z-index:23;pointer-events:none;border:1px solid var(--accent);background:var(--accent-bg)}
 .sound-canvas{touch-action:none;background-image:radial-gradient(circle at var(--sound-grid-origin) var(--sound-grid-origin),#222227 1px,transparent 1px);background-size:var(--sound-grid-x) var(--sound-grid-y);background-position:0 0}
-.wires .wire-bundle{opacity:.68}
-.wires .wire-bundle.is-selected,.wires .wire-bundle path{opacity:1}
-.wires.has-selection>:is(path,.wire-bundle):not(.is-selected,.is-filtered-out){opacity:.26}
+.wires.has-selection path:not(.is-selected,.is-filtered-out){stroke:color-mix(in srgb,currentColor 75%,var(--viewport-bg))}
 .wires>:is(path,.wire-bundle).is-filtered-out{opacity:var(--filtered-sound-opacity)}
 :is(#wire-toggle,#snap-toggle){padding:var(--sp-1);color:var(--muted)}
 :is(#wire-toggle,#snap-toggle)[aria-pressed=true]{color:var(--accent)}
@@ -3736,7 +3734,14 @@ dialog h2{color:var(--text-strong)}
     y: parseFloat(gridStyle.getPropertyValue('--sound-grid-y')),
     origin: parseFloat(gridStyle.getPropertyValue('--sound-grid-origin'))
   };
-  const palette = ['#77c2ce', '#b19dd9', '#daad85', '#d69cbc', '#8dc5a9', '#d5bf7e'];
+  const palette = [
+    { accent: '#77c2ce', wire: '#26393e' },
+    { accent: '#b19dd9', wire: '#352f41' },
+    { accent: '#daad85', wire: '#3f342b' },
+    { accent: '#d69cbc', wire: '#3e2f39' },
+    { accent: '#8dc5a9', wire: '#2b3a34' },
+    { accent: '#d5bf7e', wire: '#3e3829' }
+  ];
   for (const target of document.querySelectorAll('[data-icon]')) target.replaceChildren(SFXIcons.create(target.dataset.icon));
   let state = { schemaVersion: 1, sounds: [], assignments: {}, overrides: {}, silentEvents: [], wiresVisible: true, snapToGrid: true };
   const history = SFXProject.createHistory({ limit: 50 });
@@ -4023,7 +4028,7 @@ dialog h2{color:var(--text-strong)}
     $('#unlink-selected').disabled = workspaceBusy() || !Object.values(state.assignments).some(id => selectedSounds.has(id));
     for (const button of document.querySelectorAll('[data-align]')) button.disabled = busy || selected.length < 2;
   }
-  function soundColor(sound) { return palette[Math.max(0, Number(sound?.colorIndex) || 0) % palette.length]; }
+  function soundColor(sound, tone = 'accent') { return palette[Math.max(0, Number(sound?.colorIndex) || 0) % palette.length][tone]; }
   function setSelection(ids) {
     selectedSounds = new Set(Array.from(ids).filter(id => soundById(id)));
     for (const [soundId, card] of cardElements) card.classList.toggle('is-selected', selectedSounds.has(soundId));
@@ -5220,7 +5225,8 @@ dialog h2{color:var(--text-strong)}
         line.setAttribute('d', `M${from.x},${from.y} C${from.x + direction * curve},${from.y} ${to.x - direction * curve},${to.y} ${to.x},${to.y}`);
       }
       if (port) line.dataset.event = port.dataset.event;
-      line.setAttribute('stroke', color);
+      line.setAttribute('stroke', 'currentColor');
+      line.style.color = color;
       line.classList.toggle('is-selected', selected); line.classList.toggle('wire-preview', pending);
       line.classList.toggle('is-filtered-out', filtered);
       line.classList.toggle('wire-offscreen', offscreen);
@@ -5242,8 +5248,8 @@ dialog h2{color:var(--text-strong)}
       const target = visible || candidates.map(port => ({ port, point: offscreenEndpoint(port) })).find(entry => entry.point);
       if (!target) continue;
       const { port, point } = target;
-      const color = soundColor(sound);
       const selected = selectedSounds.has(soundId);
+      const color = soundColor(sound, selected ? 'accent' : 'wire');
       const filtered = card.classList.contains('is-filtered-out');
       const offscreen = !visible;
       if (port.closest('#slot-list')) {
@@ -5261,7 +5267,7 @@ dialog h2{color:var(--text-strong)}
       layer.classList.toggle('is-filtered-out', filtered);
       for (const { port, point, offscreen } of wires) {
         // Keep the other routes in place while the original assignment follows the pointer.
-        if (port.dataset.event !== wireOriginEvent) path(from, point, color, { selected, port, offscreen, track, layer });
+        if (port.dataset.event !== wireOriginEvent) path(from, point, color, { selected, filtered, port, offscreen, track, layer });
       }
       if (layer.childElementCount) svg.append(layer);
     }

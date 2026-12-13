@@ -264,7 +264,7 @@ test('Events wires share a long approach, split beside the panel, and keep sound
   await expectTracks();
 });
 
-test('selecting sounds dims only other wires in Events and Playground', async ({ page }) => {
+test('ordinary wires are opaque and use darker colors in Events and Playground', async ({ page }) => {
   await page.goto(appUrl);
   await page.locator('#try-sample').click();
   await expect(page.locator('body')).toHaveAttribute('data-save-state', 'saved');
@@ -280,18 +280,31 @@ test('selecting sounds dims only other wires in Events and Playground', async ({
   const standWire = id => page.locator(`#wires > path[data-event="${id}"]`);
   const hoverWires = [listWire('ui_start_hover'), standWire('ui_button_hover')];
   const clickWires = [listWire('ui_start_click'), standWire('ui_button_click')];
-
-  await hoverSound.click();
-  for (const wire of hoverWires) await expect(wire).toHaveCSS('opacity', '1');
-  for (const wire of clickWires) await expect(wire).toHaveCSS('opacity', '0.26');
-
-  await clickSound.click({ modifiers: ['ControlOrMeta'] });
-  for (const wire of [...hoverWires, ...clickWires]) await expect(wire).toHaveCSS('opacity', '1');
-  await expect(standWire('ui_notification_success')).toHaveCSS('opacity', '0.26');
+  const branches = (wires, eventId) => [wires[0].locator(`path[data-event="${eventId}"]`), wires[1]];
+  const hoverPaths = branches(hoverWires, 'ui_start_hover');
+  const clickPaths = branches(clickWires, 'ui_start_click');
+  const expectStroke = async (paths, stroke) => {
+    for (const path of paths) await expect(path).toHaveCSS('stroke', stroke);
+  };
 
   await page.locator('#sound-canvas').click();
-  for (const wire of [hoverWires[0], clickWires[0]]) await expect(wire).toHaveCSS('opacity', '0.68');
-  for (const wire of [hoverWires[1], clickWires[1]]) await expect(wire).toHaveCSS('opacity', '0.55');
+  for (const wire of [...hoverWires, ...clickWires, ...hoverPaths, ...clickPaths]) await expect(wire).toHaveCSS('opacity', '1');
+  await expectStroke(hoverPaths, 'rgb(38, 57, 62)');
+  await expectStroke(clickPaths, 'rgb(53, 47, 65)');
+
+  await hoverSound.click();
+  await expectStroke(hoverPaths, 'rgb(119, 194, 206)');
+  await expectStroke(clickPaths, 'color(srgb 0.164706 0.147059 0.201961)');
+  for (const wire of clickWires) await expect(wire).toHaveCSS('opacity', '1');
+
+  await clickSound.click({ modifiers: ['ControlOrMeta'] });
+  await expectStroke(hoverPaths, 'rgb(119, 194, 206)');
+  await expectStroke(clickPaths, 'rgb(177, 157, 217)');
+  await expect(standWire('ui_notification_success')).toHaveCSS('opacity', '1');
+
+  await page.locator('#sound-canvas').click();
+  await expectStroke(hoverPaths, 'rgb(38, 57, 62)');
+  await expectStroke(clickPaths, 'rgb(53, 47, 65)');
 });
 
 test('Unused dims cards and their wires without highlighting matches or showing wires through cards', async ({ page }) => {

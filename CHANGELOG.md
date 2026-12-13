@@ -13,7 +13,7 @@
 - Show a 40 px square sword tile and mark the invalid slot with a muted cross in Drag & Drop.
 - Open event context menus from Events and Playground to disconnect a sound or keep the event silent.
 - Follow shared wire routes from sound cards to their branches beside Events.
-- Dim other wires when one or more sound cards are selected.
+- Use dark, opaque wires by default and brighten connections from selected sound cards.
 - Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
 - Assign a Button attention sound and hover over Attention btn in Playground for a pulsing preview that stops when you move away.
 
