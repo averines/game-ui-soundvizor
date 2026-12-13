@@ -681,9 +681,22 @@ dialog h2{color:var(--text-strong)}
 
 .play-world { position: relative; display: grid; }
 .play-world__view {
+  position: relative;
+  isolation: isolate;
   padding-block: calc(var(--play-inset-y) + 25px) calc(var(--play-inset-y) - 6px);
   background: #18232a;
 }
+.play-world__view::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #0009;
+  opacity: 0;
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+.play-world__view[inert]::after { opacity: 1; }
 
 .play-world__view > .play-button { align-self: flex-start; }
 .play-world__hud { display: grid; gap: clamp(24px, 5dvh, 50px); justify-items: start; }
@@ -700,6 +713,7 @@ dialog h2{color:var(--text-strong)}
 
 .play-pause {
   position: absolute;
+  z-index: 0;
   inset-block: 0;
   inset-inline-start: 0;
   inline-size: min(100%, max(300px, 29.8%));
@@ -717,10 +731,12 @@ dialog h2{color:var(--text-strong)}
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .play-world__view::after { transition: opacity 220ms ease-in-out; }
   .play-pause { transition: transform 220ms ease-in-out, visibility 0s 220ms; }
   .play-pause:not([inert]) { transition-delay: 0s; }
 
   @starting-style {
+    .play-world__view[inert]:not(.play-content--outgoing *)::after { opacity: 0; }
     .play-pause:not([inert], .play-content--outgoing *) { transform: translateX(-100%); }
   }
 }

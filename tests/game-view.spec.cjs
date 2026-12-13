@@ -288,10 +288,16 @@ test('pause drawer slides in from the left and slides back over the same game vi
   await expect(pause).toBeFocused();
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const view = page.locator('.play-content:not(.play-content--outgoing) .play-world__view');
+  const shadeOpacity = () => view.evaluate(node => getComputedStyle(node, '::after').opacity);
+  expect(await shadeOpacity()).toBe('0');
   await page.keyboard.press('Escape');
   const drawer = page.getByRole('complementary', { name: 'Pause' });
   await expect(drawer).toHaveCSS('transform', 'none');
   expect(await drawer.evaluate(node => node.getAnimations())).toEqual([]);
+  expect(await shadeOpacity()).toBe('1');
+  await page.keyboard.press('Escape');
+  expect(await shadeOpacity()).toBe('0');
 });
 
 test('settings scroll on every tab, emit shared scroll events, and keep the footer fixed', async ({ page }) => {

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Dim the game scene behind the pause drawer. Keep the event log above the scene and drawer.
 - List the fictional crew in the Game Credits dialog.
 - Remove the decorative line above Game Settings.
 - Animate dialogs when they open and close, and dismiss them by clicking outside.
