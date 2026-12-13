@@ -14,6 +14,7 @@
 - Open event context menus from Events and Playground to disconnect a sound or keep the event silent.
 - Follow shared wire routes from sound cards to their branches beside Events.
 - Dim other wires when one or more sound cards are selected.
+- Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
 - Assign a Button attention sound and preview it by hovering over Attention in Playground.
 
 ## 1.1.0 - 2026-12-13

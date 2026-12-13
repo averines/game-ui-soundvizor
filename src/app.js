@@ -169,9 +169,10 @@
       const card = cardElements.get(sound.id);
       const matches = matchesSound(sound);
       card?.classList.toggle('is-filtered-out', !matches);
-      card?.classList.toggle('is-search-match', matches && (searchQuery !== '' || soundFilter !== 'all'));
+      card?.classList.toggle('is-search-match', matches && searchQuery !== '');
     }
     updateEventTools(); refreshAudition();
+    scheduleWires();
   }
   $('#sound-search').addEventListener('input', event => {
     searchQuery = event.target.value.trim().toLocaleLowerCase(); updateFilters();
@@ -1423,10 +1424,30 @@
     const turn = Math.sign(to.y - y) * radius;
     return `${d} L${x - radius},${y} Q${x},${y} ${x},${y + turn} L${x},${to.y - turn} Q${x},${to.y} ${x + radius},${to.y} L${to.x},${to.y}`;
   }
+  function maskWiresBehindCards(svg) {
+    if (!svg.querySelector('path')) return;
+    const field = viewport.getBoundingClientRect();
+    const cards = Array.from(cardElements.values(), card => card.getBoundingClientRect())
+      .filter(card => card.width && card.height && card.right > field.left && card.left < field.right && card.bottom > field.top && card.top < field.bottom);
+    if (!cards.length) return;
+    const dimensions = ({ x, y, width, height }) => `x="${x}" y="${y}" width="${width}" height="${height}"`;
+    // Keep wires out of the card surface even while its opacity changes.
+    svg.insertAdjacentHTML('afterbegin', `<defs>
+      <clipPath id="wire-card-field"><rect ${dimensions(field)}/></clipPath>
+      <mask id="wire-card-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%" style="forced-color-adjust: none">
+        <rect width="100%" height="100%" fill="white"/>
+        <g clip-path="url(#wire-card-field)" fill="black">
+          ${cards.map(card => `<rect ${dimensions(card)} style="rx: var(--radius)"/>`).join('')}
+        </g>
+      </mask>
+    </defs>`);
+    svg.setAttribute('mask', 'url(#wire-card-mask)');
+  }
   function drawWires() {
     wireFrame = null;
     const svg = $('#wires');
     svg.classList.toggle('has-selection', selectedSounds.size > 0);
+    svg.removeAttribute('mask');
     svg.replaceChildren();
     if (activeView !== 'stand') return;
     let standClip = null;
@@ -1463,7 +1484,7 @@
       }
       definitions.append(standClip); svg.prepend(definitions);
     }
-    function path(from, to, color, { selected = false, pending = false, port, offscreen = false, track, layer = svg } = {}) {
+    function path(from, to, color, { selected = false, filtered = false, pending = false, port, offscreen = false, track, layer = svg } = {}) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       if (track) {
         line.setAttribute('d', listWirePath(from, to, track));
@@ -1490,13 +1511,15 @@
       if (port) line.dataset.event = port.dataset.event;
       line.setAttribute('stroke', color);
       line.classList.toggle('is-selected', selected); line.classList.toggle('wire-preview', pending);
+      line.classList.toggle('is-filtered-out', filtered);
       line.classList.toggle('wire-offscreen', offscreen);
       layer.append(line);
     }
     const listBundles = new Map();
     if (state.wiresVisible) for (const [eventId, soundId] of Object.entries(state.assignments)) {
       const sound = soundById(soundId);
-      const from = centerVisible(cardElements.get(soundId)?.querySelector('.port--output'));
+      const card = cardElements.get(soundId);
+      const from = centerVisible(card?.querySelector('.port--output'));
       if (!from || !sound) continue;
       const candidates = Array.from(document.querySelectorAll(`.port--input[data-event="${eventId}"]`));
       candidates.sort((a, b) => {
@@ -1510,19 +1533,21 @@
       const { port, point } = target;
       const color = soundColor(sound);
       const selected = selectedSounds.has(soundId);
+      const filtered = card.classList.contains('is-filtered-out');
       const offscreen = !visible;
       if (port.closest('#slot-list')) {
-        if (!listBundles.has(soundId)) listBundles.set(soundId, { soundId, from, color, selected, wires: [] });
+        if (!listBundles.has(soundId)) listBundles.set(soundId, { soundId, from, color, selected, filtered, wires: [] });
         listBundles.get(soundId).wires.push({ port, point, offscreen });
       } else if (eventId !== wireOriginEvent) {
-        path(from, point, color, { selected, port, offscreen });
+        path(from, point, color, { selected, filtered, port, offscreen });
       }
     }
     const bundles = layoutListWires(Array.from(listBundles.values()));
-    for (const { from, color, selected, wires, track } of bundles.sort((a, b) => a.selected - b.selected)) {
+    for (const { from, color, selected, filtered, wires, track } of bundles.sort((a, b) => a.selected - b.selected)) {
       const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       layer.classList.add('wire-bundle');
       layer.classList.toggle('is-selected', selected);
+      layer.classList.toggle('is-filtered-out', filtered);
       for (const { port, point, offscreen } of wires) {
         // Keep the other routes in place while the original assignment follows the pointer.
         if (port.dataset.event !== wireOriginEvent) path(from, point, color, { selected, port, offscreen, track, layer });
@@ -1533,6 +1558,7 @@
       const from = centerVisible(cardElements.get(wireSound)?.querySelector('.port--output'));
       if (from) path(from, wirePoint, soundColor(soundById(wireSound)), { selected: true, pending: true });
     }
+    maskWiresBehindCards(svg);
   }
   document.addEventListener('scroll', scheduleWires, true);
   new ResizeObserver(() => { updateCanvasSize(); scheduleWires(); }).observe(viewport);

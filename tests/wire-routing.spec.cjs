@@ -293,3 +293,80 @@ test('selecting sounds dims only other wires in Events and Playground', async ({
   for (const wire of [hoverWires[0], clickWires[0]]) await expect(wire).toHaveCSS('opacity', '0.68');
   for (const wire of [hoverWires[1], clickWires[1]]) await expect(wire).toHaveCSS('opacity', '0.55');
 });
+
+test('Unused dims cards and their wires without highlighting matches or showing wires through cards', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(appUrl);
+  await expect(page.locator('#add-files')).toBeEnabled();
+  await page.locator('#file-input').setInputFiles([audio('wired.wav', 8), audio('cover.wav', 10), audio('unused.wav', 12)]);
+  const card = name => page.locator('.sound-card').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const wired = card('wired.wav');
+  const cover = card('cover.wav');
+  const unusedCard = card('unused.wav');
+  for (const [sound, target] of [[wired, standPort(page, 'ui_start_click')], [wired, listPort(page, 'ui_start_hover')], [cover, listPort(page, 'ui_start_transition')]]) {
+    await sound.locator('.port--output').press('Enter');
+    await target.press('Enter');
+    await expect(target).toHaveClass(/is-connected/);
+  }
+
+  await wired.evaluate(node => {
+    const field = node.closest('.sound-viewport');
+    node.style.left = `${field.clientWidth - node.offsetWidth - 35}px`;
+    node.style.top = '190px';
+    window.dispatchEvent(new Event('resize'));
+  });
+  const standWire = page.locator('#wires > path[data-event="ui_start_click"]');
+  const listWire = page.locator('#wires > .wire-bundle').filter({ has: page.locator('path[data-event="ui_start_hover"]') });
+  await expect(standWire).toBeAttached();
+  const { covered, visible } = await cover.evaluate(async node => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const field = node.closest('.sound-viewport');
+    const bounds = field.getBoundingClientRect();
+    const route = document.querySelector('#wires > path[data-event="ui_start_click"]');
+    const targetX = (route.getPointAtLength(0).x + bounds.left) / 2;
+    const standX = document.querySelector('#game-host').getBoundingClientRect().right - 12;
+    const clip = ({ x, y }) => ({ x: Math.round(x) - 5, y: Math.round(y) - 5, width: 10, height: 10 });
+    let covered;
+    for (let distance = 0; distance < route.getTotalLength(); distance++) {
+      const point = route.getPointAtLength(distance);
+      if (!covered && point.x <= targetX) {
+        covered = clip(point);
+        node.style.left = `${point.x - bounds.left + field.scrollLeft - node.offsetWidth / 2}px`;
+        node.style.top = `${point.y - bounds.top + field.scrollTop - node.offsetHeight / 2}px`;
+      }
+      if (covered && point.x <= standX) {
+        window.dispatchEvent(new Event('resize'));
+        return { covered, visible: clip(point) };
+      }
+    }
+    throw new Error('The Playground wire did not cross the sound field.');
+  });
+
+  const filters = page.getByRole('group', { name: 'Sound filter' });
+  await filters.getByText('Unused', { exact: true }).click();
+  await expect(unusedCard).not.toHaveClass(/is-search-match/);
+  await expect(unusedCard).toHaveCSS('outline-style', 'none');
+  await expect(cover).toHaveCSS('opacity', '0.16');
+  for (const wire of [standWire, listWire]) await expect(wire).toHaveCSS('opacity', '0.16');
+
+  const wires = page.locator('#wires');
+  const masked = await page.screenshot({ clip: covered });
+  const exposed = await page.screenshot({ clip: visible });
+  await wires.evaluate(svg => { svg.style.visibility = 'hidden'; });
+  expect(await page.screenshot({ clip: covered })).toEqual(masked);
+  expect(await page.screenshot({ clip: visible })).not.toEqual(exposed);
+  await wires.evaluate(svg => { svg.style.visibility = ''; svg.style.mask = 'none'; });
+  expect(await page.screenshot({ clip: covered })).not.toEqual(masked);
+  await wires.evaluate(svg => { svg.style.mask = ''; });
+
+  await unusedCard.getByRole('heading').click();
+  await expect(unusedCard).toHaveCSS('outline-style', 'solid');
+  for (const wire of [standWire, listWire]) await expect(wire).toHaveCSS('opacity', '0.16');
+  await wired.getByRole('heading').click();
+  await expect(wired).toHaveClass(/is-selected/);
+  for (const wire of [standWire, listWire]) await expect(wire).toHaveCSS('opacity', '0.16');
+
+  await filters.getByText('All', { exact: true }).click();
+  await expect(cover).toHaveCSS('opacity', '1');
+  for (const wire of [standWire, listWire]) await expect(wire).toHaveCSS('opacity', '1');
+});

@@ -27,6 +27,7 @@
     --warn: #fbbf24;
     --warn-bg: rgba(251,191,36,.12);
     --viewport-bg: #09090b;
+    --filtered-sound-opacity: .16;
     --control-border: #62626e;
     --badge-bg: rgba(255,255,255,.06);
     --backdrop: rgba(0,0,0,.6);
@@ -74,7 +75,8 @@
 .sound-canvas{touch-action:none;background-image:radial-gradient(circle at var(--sound-grid-origin) var(--sound-grid-origin),#222227 1px,transparent 1px);background-size:var(--sound-grid-x) var(--sound-grid-y);background-position:0 0}
 .wires .wire-bundle{opacity:.68}
 .wires .wire-bundle.is-selected,.wires .wire-bundle path{opacity:1}
-.wires.has-selection>:is(path,.wire-bundle):not(.is-selected){opacity:.26}
+.wires.has-selection>:is(path,.wire-bundle):not(.is-selected,.is-filtered-out){opacity:.26}
+.wires>:is(path,.wire-bundle).is-filtered-out{opacity:var(--filtered-sound-opacity)}
 :is(#wire-toggle,#snap-toggle){padding:var(--sp-1);color:var(--muted)}
 :is(#wire-toggle,#snap-toggle)[aria-pressed=true]{color:var(--accent)}
 .is-dragging-card .sound-card__header{cursor:grabbing}
@@ -173,7 +175,7 @@ main{display:flex;flex:1;flex-direction:column;min-block-size:0;padding:0}
 .sound-filter__input:checked+.sound-filter__option{border-color:var(--border);background:var(--panel-3);color:var(--text);box-shadow:var(--shadow-raised)}
 .sound-filter__input:focus-visible+.sound-filter__option{outline:2px solid var(--accent);outline-offset:-2px}
 .sound-card{padding:9px 10px 8px;transition:opacity .12s,box-shadow .12s}
-.sound-card.is-filtered-out{opacity:.16}
+.sound-card.is-filtered-out{opacity:var(--filtered-sound-opacity)}
 .sound-card.is-search-match{box-shadow:0 0 16px 3px var(--accent-bg);border-bottom-color:var(--accent)}
 .sound-card.is-selected{outline:1px solid var(--sound-color,var(--accent));outline-offset:0}
 .sound-card.is-candidate{outline:2px dashed var(--warn);outline-offset:3px}
