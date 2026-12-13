@@ -15,7 +15,7 @@
 - Follow shared wire routes from sound cards to their branches beside Events.
 - Use dark, opaque wires by default and brighten connections from selected sound cards.
 - Show match outlines during filename searches. Dim filtered-out cards and their wires, and hide wires under cards.
-- Assign a Button attention sound and hover over Attention btn in Playground for a pulsing preview that stops when you move away.
+- Assign a Button attention sound and hover over Attention btn in Playground for an accent glow and repeating audio that stop when you move away.
 
 ## 1.1.0 - 2026-12-13
 
