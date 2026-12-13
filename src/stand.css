@@ -86,8 +86,8 @@
 .game-drop-slot[data-drop="invalid"]::after { rotate: -45deg; }
 .game-stand .game-drop-target { padding: 0 2px; cursor: default; }
 .game-drag[data-dragging="keyboard"] .game-drop-target:focus { color: var(--text-strong); outline: none; }
-.game-stand .game-drag-item { position: relative; inline-size: 50px; max-inline-size: 100%; aspect-ratio: 1; padding: 0; cursor: grab; }
-.game-drag-item .ui-icon { inline-size: 26px; block-size: 26px; }
+.game-stand .game-drag-item { position: relative; inline-size: 40px; max-inline-size: 100%; aspect-ratio: 1; padding: 0; cursor: grab; }
+.game-drag-item .ui-icon { inline-size: 21px; block-size: 21px; }
 .game-drag[data-dragging="pointer"] .game-drag-item { z-index: 1; pointer-events: none; }
 .game-drag + .game-hint { margin-block-start: var(--sp-4); }
 .game-drop-status { min-block-size: 1.5em; margin-block-start: var(--sp-3); color: var(--game-accent); }

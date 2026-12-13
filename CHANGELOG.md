@@ -10,7 +10,7 @@
 - Find the shared Focus Move sound under Navigation, just after Main menu in Events.
 - Display sound card filenames in regular weight.
 - Use larger, muted sample text in the Playground Scrolling demo.
-- Show a square sword tile and mark the invalid slot with a muted cross in Drag & Drop.
+- Show a 40 px square sword tile and mark the invalid slot with a muted cross in Drag & Drop.
 - Open event context menus from Events and Playground to disconnect a sound or keep the event silent.
 - Follow shared wire routes from sound cards to their branches beside Events.
 - Dim other wires when one or more sound cards are selected.
